@@ -3,14 +3,14 @@ import pytest
 from movement import person
 from test_activity import examples
 
-from cvpipeline.activity import UNSURE, ActivityModel
+from cvpipeline.classifier import UNSURE, Classifier
 from cvpipeline.extract import Frame
 from cvpipeline.live import ACTIVITY, NOBODY, NOTHING, WARMING_UP, LiveRecognizer
 
 
 @pytest.fixture(scope="module")
 def model():
-    return ActivityModel(
+    return Classifier(
         examples("comb") + examples("brush_teeth") + examples("still", background=True)
     )
 

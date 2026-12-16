@@ -54,6 +54,10 @@ def windows(track: Track) -> np.ndarray:
     return np.array(found) if found else np.empty((0, 0))
 
 
+def clip_windows(clip: ClipLandmarks) -> np.ndarray:
+    return windows(Track.from_clip(clip))
+
+
 def latest(track: Track) -> np.ndarray | None:
     """Features for the last WINDOW seconds, or None if the body wasn't visible enough."""
     recent = track.times > track.times[-1] - WINDOW

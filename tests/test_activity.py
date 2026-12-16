@@ -2,25 +2,26 @@ import numpy as np
 import pytest
 from movement import person
 
-from cvpipeline.activity import (
+from cvpipeline.activity import train
+from cvpipeline.classifier import (
     UNSURE,
-    ActivityModel,
+    Classifier,
     Example,
     Prediction,
     TrainingError,
-    _choose_cutoff,
+    choose_cutoff,
     clip_label,
-    train,
 )
+from cvpipeline.features import clip_windows
 
 
 def examples(move, count=10, background=False, sessions=2, **options):
     return [
-        Example.from_clip(
-            person(move, seed=hash_seed(move, i), **options),
-            activity=move,
-            background=background,
+        Example(
+            label=move,
             session=(move, i % sessions),
+            features=clip_windows(person(move, seed=hash_seed(move, i), **options)),
+            background=background,
         )
         for i in range(count)
     ]
@@ -36,8 +37,7 @@ def trained():
 
 
 def says(model, **options):
-    clip = Example.from_clip(person(**options), "", False, 0)
-    return clip_label(model.predict(clip.features))
+    return clip_label(model.predict(clip_windows(person(**options))))
 
 
 def test_recognises_new_clips(trained):
@@ -82,21 +82,24 @@ def test_too_little_data():
 def test_save_and_load(trained, tmp_path):
     model, _ = trained
     model.save(tmp_path / "model.joblib")
-    assert says(ActivityModel.load(tmp_path / "model.joblib"), move="comb", seed=1) == "comb"
+    assert says(Classifier.load(tmp_path / "model.joblib"), move="comb", seed=1) == "comb"
     model.format = -1
     model.save(tmp_path / "old.joblib")
     model.format = 1
-    assert ActivityModel.load(tmp_path / "old.joblib") is None
+    assert Classifier.load(tmp_path / "old.joblib") is None
 
 
 def test_cutoff_respects_the_false_alarm_budget():
     def clip(label, confidence, background):
-        example = Example(label, background, 0, np.zeros((1, 1)))
+        example = Example(label, 0, np.zeros((1, 1)), background)
         said = Prediction("comb", confidence, {"comb": confidence}, True)
         return example, [said]
 
+    def is_alarm(example, said):
+        return example.background and said != UNSURE
+
     genuine = [clip("comb", 0.72, False)] * 10
     # Background that looks like combing up to 0.5: the cutoff must land above it.
-    assert _choose_cutoff(genuine + [clip("still", 0.5, True)] * 10) == 0.7
+    assert choose_cutoff(genuine + [clip("still", 0.5, True)] * 10, is_alarm, 0.5) == 0.7
     # Hopeless: stay as quiet as possible.
-    assert _choose_cutoff(genuine + [clip("still", 0.9, True)] * 10) == 0.8
+    assert choose_cutoff(genuine + [clip("still", 0.9, True)] * 10, is_alarm, 0.5) == 0.8

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .activity import UNSURE, ActivityModel, Prediction
+from .classifier import UNSURE, Classifier, Prediction
 from .extract import Frame
 from .features import WINDOW, Track, latest
 
@@ -30,7 +30,7 @@ class LiveState:
 class LiveRecognizer:
     """Feed it landmarks as they arrive. It only speaks up when recent predictions agree."""
 
-    def __init__(self, model: ActivityModel):
+    def __init__(self, model: Classifier):
         self.model = model
         self.frames: deque[tuple[float, Frame]] = deque()
         self.votes: deque[str] = deque(maxlen=VOTES)
