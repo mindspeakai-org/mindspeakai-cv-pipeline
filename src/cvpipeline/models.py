@@ -1,4 +1,4 @@
-"""Download and verify the pretrained MediaPipe models."""
+"""Download and verify the pretrained models."""
 
 import hashlib
 import os
@@ -6,6 +6,10 @@ import urllib.request
 from pathlib import Path
 
 _BASE = "https://storage.googleapis.com/mediapipe-models"
+_ZOO = (
+    "https://media.githubusercontent.com/media/opencv/opencv_zoo/"
+    "48b10fa505aeb51fbd127fc60a5c660040e823b7/models"
+)
 
 # name -> (url, sha256). Versions are pinned so landmarks stay comparable across recordings.
 MODELS = {
@@ -16,6 +20,15 @@ MODELS = {
     "hand": (
         f"{_BASE}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
         "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+    ),
+    # Both are licensed for commercial use: YuNet under MIT, SFace under Apache 2.0.
+    "face_detector": (
+        f"{_ZOO}/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+        "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+    ),
+    "face_embedder": (
+        f"{_ZOO}/face_recognition_sface/face_recognition_sface_2021dec.onnx",
+        "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
     ),
 }
 
