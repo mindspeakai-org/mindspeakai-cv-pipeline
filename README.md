@@ -93,3 +93,28 @@ Known limits:
   identifies them may be how they stood that day. Record 2 or more sessions per person.
 - **Outsiders:** someone who isn't enrolled was matched to an enrolled person's style 42% of the
   time. A style match alone doesn't mean someone is copying.
+
+## Noticing copying
+
+`mimic.py` says someone is copying only when all of this holds for most of the last few seconds:
+
+1. Their face says who they are, and we have recordings of their own way of doing the activity.
+2. The movement matches someone else's style with at least 60% confidence.
+3. It is unusual for them, and well within what is usual for the person they match.
+
+Otherwise it says they are moving as usual, differently, or that it isn't clear. `style.py` can also
+list what changed, such as the hand used or the pace.
+
+Tested on UTD-MHAD with 3 recordings per person. Nobody in it is really copying, so another
+person's own clip stands in for a *perfect* copy. Real copies are imperfect and will score lower.
+
+| | 3 people | 5 people |
+|---|---|---|
+| Moving naturally, wrongly called copying | 0 of 630 | 0 of 420 |
+| Moving differently, wrongly called copying | 5% | 1% |
+| Perfect copies noticed | 45% | 30% |
+
+"Moving differently" uses clips from people outside the group. The limits were chosen on this same
+data, so expect somewhat worse. It misses copies on purpose: a wrong accusation is the worse
+mistake. To measure it properly, record people deliberately copying each other. Those clips are
+never trained on.
