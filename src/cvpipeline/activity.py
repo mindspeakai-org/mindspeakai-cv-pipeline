@@ -132,6 +132,7 @@ class Report:
     recognised: int  # of those, how many were named correctly
     backgrounds: int  # clips of background movement
     false_alarms: int  # of those, how many were reported as an activity
+    cutoff: float  # confidence needed to name anything
     labels: list[str]
     confusion: dict[str, dict[str, int]]  # actual -> reported -> clips
     activity_clips: dict[str, int]
@@ -213,6 +214,7 @@ def evaluate(examples: list[Example], labels: list[str]) -> tuple[Report, float]
             for other in labels
             if other not in background
         ),
+        cutoff=cutoff,
         labels=labels,
         confusion=confusion,
         activity_clips=dict(Counter(e.activity for e in examples)),
