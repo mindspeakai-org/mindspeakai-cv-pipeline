@@ -29,6 +29,7 @@ from .classifier import (
     single_session_labels,
 )
 from .features import SIGNALS, statistic
+from .mimic import COPYING, overall
 
 MAX_MISTAKEN = 0.1  # share of clips that may be credited to the wrong person
 JITTER = 0.03  # shoulder widths
@@ -93,6 +94,31 @@ def describe(features: np.ndarray) -> Traits:
 
 
 @dataclass
+class Copy:
+    """A clip of someone deliberately copying another person. Never trained on, only tested."""
+
+    person: str
+    target: str
+    features: np.ndarray  # from features.windows()
+
+
+def differences(now: Traits, usual: Traits, target: Traits) -> list[str]:
+    """What someone changed to match the person they are copying: names of fields in Traits."""
+    changed = [
+        name
+        for name in ("hand", "direction")
+        if getattr(now, name) == getattr(target, name) != getattr(usual, name)
+    ]
+    for name, noticeable in (("strokes_per_second", 0.3), ("stroke_length", 0.2)):
+        current, own, theirs = (getattr(traits, name) for traits in (now, usual, target))
+        if None in (current, own, theirs):
+            continue
+        if abs(current - own) >= noticeable and abs(current - theirs) < abs(current - own):
+            changed.append(name)
+    return changed
+
+
+@dataclass
 class StyleReport:
     """How well movement alone names the person, on clips the model was not trained on."""
 
@@ -104,15 +130,19 @@ class StyleReport:
     people: list[str]
     confusion: dict[str, dict[str, int]]
     traits: dict[str, dict]
+    accused: int  # natural clips wrongly called copying, of `clips`
+    copies: int  # deliberate copies available to test on
+    copies_caught: int  # of those, how many were noticed, with the right person named
     warnings: list[str]
 
 
 class StyleModel:
     """One classifier per activity. Labels are people."""
 
-    def __init__(self, classifiers: dict[str, Classifier]):
+    def __init__(self, classifiers: dict[str, Classifier], traits: dict[str, dict[str, Traits]]):
         self.format = FORMAT
         self.classifiers = classifiers
+        self.traits = traits  # activity -> person -> how they usually move
 
     def predict(self, activity: str, features: np.ndarray) -> list[Prediction] | None:
         """Takes the output of features.windows(). None if this activity has no styles."""
@@ -133,7 +163,7 @@ class StyleModel:
 
 
 def train_styles(
-    activities: dict[str, list[Example]],
+    activities: dict[str, list[Example]], copies: dict[str, list[Copy]] | None = None
 ) -> tuple[StyleModel, dict[str, StyleReport], dict[str, str]]:
     """Train each activity that enough people have recorded.
 
@@ -143,13 +173,19 @@ def train_styles(
     classifiers, reports, left_out = {}, {}, {}
     for activity, examples in sorted(activities.items()):
         try:
-            classifiers[activity], reports[activity] = _train_activity(examples)
+            classifiers[activity], reports[activity] = _train_activity(
+                examples, (copies or {}).get(activity, [])
+            )
         except TrainingError as problem:
             left_out[activity] = str(problem)
-    return StyleModel(classifiers), reports, left_out
+    traits = {
+        activity: {person: Traits(**found) for person, found in report.traits.items()}
+        for activity, report in reports.items()
+    }
+    return StyleModel(classifiers, traits), reports, left_out
 
 
-def _train_activity(examples: list[Example]) -> tuple[Classifier, StyleReport]:
+def _train_activity(examples: list[Example], copies: list[Copy]) -> tuple[Classifier, StyleReport]:
     usable = [e for e in examples if len(e.features)]
     counts = Counter(e.label for e in usable)
     people = sorted(name for name, count in counts.items() if count >= MIN_CLIPS)
@@ -174,6 +210,16 @@ def _train_activity(examples: list[Example]) -> tuple[Classifier, StyleReport]:
             "Accuracy is likely too high: some people have only one session, so the model may be"
             " recognising that day's setup rather than their style"
         )
+    model = Classifier(styled, cutoff, SPARSE)
+    # A copy can only be judged if both people's own ways of doing it are known.
+    testable = [c for c in copies if len(c.features) and {c.person, c.target} <= set(people)]
+    verdicts = [
+        overall(model.predict(style_features(copy.features)), copy.person) for copy in testable
+    ]
+    caught = [
+        verdict.kind == COPYING and verdict.target == copy.target
+        for verdict, copy in zip(verdicts, testable, strict=True)
+    ]
     report = StyleReport(
         tested_on="new clips" if single else "new sessions",
         clips=len(styled),
@@ -186,6 +232,9 @@ def _train_activity(examples: list[Example]) -> tuple[Classifier, StyleReport]:
             name: asdict(describe(np.concatenate([e.features for e in usable if e.label == name])))
             for name in people
         },
+        accused=sum(overall(said, e.label).kind == COPYING for e, said in results),
+        copies=len(testable),
+        copies_caught=sum(caught),
         warnings=warnings,
     )
-    return Classifier(styled, cutoff, SPARSE), report
+    return model, report
