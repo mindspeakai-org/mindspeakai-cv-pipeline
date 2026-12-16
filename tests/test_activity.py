@@ -1,7 +1,17 @@
+import numpy as np
 import pytest
 from movement import person
 
-from cvpipeline.activity import UNSURE, ActivityModel, Example, TrainingError, clip_label, train
+from cvpipeline.activity import (
+    UNSURE,
+    ActivityModel,
+    Example,
+    Prediction,
+    TrainingError,
+    _choose_cutoff,
+    clip_label,
+    train,
+)
 
 
 def examples(move, count=10, background=False, sessions=2, **options):
@@ -45,8 +55,8 @@ def test_unfamiliar_movement_is_unsure(trained):
 def test_report(trained):
     _, report = trained
     assert report.tested_on == "new sessions"
-    assert report.clips == 30 and report.background_clips == 10
-    assert report.correct >= 27 and report.false_alarms == 0
+    assert report.activities == 20 and report.backgrounds == 10
+    assert report.recognised >= 18 and report.false_alarms == 0
     assert sum(sum(row.values()) for row in report.confusion.values()) == 30
     assert report.warnings == []
 
@@ -75,3 +85,16 @@ def test_save_and_load(trained, tmp_path):
     model.save(tmp_path / "old.joblib")
     model.format = 1
     assert ActivityModel.load(tmp_path / "old.joblib") is None
+
+
+def test_cutoff_respects_the_false_alarm_budget():
+    def clip(label, confidence, background):
+        example = Example(label, background, 0, np.zeros((1, 1)))
+        said = Prediction("comb", confidence, {"comb": confidence}, True)
+        return example, [said]
+
+    genuine = [clip("comb", 0.72, False)] * 10
+    # Background that looks like combing up to 0.5: the cutoff must land above it.
+    assert _choose_cutoff(genuine + [clip("still", 0.5, True)] * 10) == 0.7
+    # Hopeless: stay as quiet as possible.
+    assert _choose_cutoff(genuine + [clip("still", 0.9, True)] * 10) == 0.8
