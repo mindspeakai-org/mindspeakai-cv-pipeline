@@ -15,9 +15,8 @@ from sklearn.ensemble import ExtraTreesClassifier
 FORMAT = 2  # raise when features change, so old models are retrained rather than misread
 MIN_CLIPS = 5
 MAX_FOLDS = 5
-CUTOFFS = [0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8]
+CUTOFFS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8]
 DEFAULT_CUTOFF = 0.55
-MIN_LEAF = 5  # windows behind each vote; on public clips this cut false alarms about tenfold
 NOVELTY_PERCENTILE = 99
 MIN_SPREAD = 0.05  # keeps near-constant features from exaggerating tiny differences
 
@@ -26,6 +25,21 @@ UNSURE = "unsure"
 
 class TrainingError(Exception):
     """There isn't enough data to train. The message says what is missing."""
+
+
+@dataclass(frozen=True)
+class Caution:
+    """How much evidence a classifier wants. More means fewer mistakes and more "unsure"."""
+
+    min_leaf: int  # windows behind each vote
+    novelty_slack: float  # how far beyond the usual distance still counts as familiar
+
+
+# Plenty of clips, and false alarms are the main worry: on public clips this cut them tenfold.
+STRICT = Caution(min_leaf=5, novelty_slack=1.0)
+# For the few clips each person has of one activity. STRICT starves on those: on UTD-MHAD it
+# almost always answered "unsure".
+SPARSE = Caution(min_leaf=1, novelty_slack=1.25)
 
 
 @dataclass
@@ -52,21 +66,26 @@ def _apply_cutoff(prediction: Prediction, cutoff: float) -> Prediction:
 
 
 class Classifier:
-    def __init__(self, examples: list[Example], cutoff: float = DEFAULT_CUTOFF):
+    def __init__(
+        self, examples: list[Example], cutoff: float = DEFAULT_CUTOFF, caution: Caution = STRICT
+    ):
         self.cutoff = cutoff
         x = np.concatenate([e.features for e in examples])
         y = np.concatenate([[e.label] * len(e.features) for e in examples])
         self.format = FORMAT
         self.background = {e.label for e in examples if e.background}
         self.forest = ExtraTreesClassifier(
-            n_estimators=300, min_samples_leaf=MIN_LEAF, class_weight="balanced", random_state=0
+            n_estimators=300,
+            min_samples_leaf=caution.min_leaf,
+            class_weight="balanced",
+            random_state=0,
         ).fit(x, y)
         self.labels = [str(label) for label in self.forest.classes_]
 
         self.mean = x.mean(axis=0)
         self.spread = np.maximum(x.std(axis=0), MIN_SPREAD)
         self.known = self._scale(x)
-        self.limit = self._usual_distance(examples)
+        self.limit = self._usual_distance(examples) * caution.novelty_slack
 
     def _usual_distance(self, examples: list[Example]) -> float:
         """How far a genuine clip sits from the closest clip recorded at another time."""
@@ -119,14 +138,14 @@ def _nearest(x: np.ndarray, known: np.ndarray) -> np.ndarray:
 Results = list[tuple[Example, list[Prediction]]]
 
 
-def cross_validate(examples: list[Example], by_session: bool) -> Results:
+def cross_validate(examples: list[Example], by_session: bool, caution: Caution = STRICT) -> Results:
     """Predict every clip with a model that never saw it, or its session if by_session."""
     labels = sorted({e.label for e in examples})
     groups = [e.session if by_session else i for i, e in enumerate(examples)]
     results = []
     for held_out in folds(examples, groups, labels):
         kept = [e for e, group in zip(examples, groups, strict=True) if group not in held_out]
-        model = Classifier(kept, cutoff=0)
+        model = Classifier(kept, cutoff=0, caution=caution)
         results += [
             (example, model.predict(example.features))
             for example, group in zip(examples, groups, strict=True)

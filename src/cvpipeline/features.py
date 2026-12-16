@@ -19,6 +19,19 @@ MIN_BODY = 0.7  # share of a window in which the body must be found
 VISIBLE = 0.5
 MIN_MOVEMENT = 0.03  # shoulder widths; anything smaller is detector jitter, with no real rhythm
 
+# What windows() returns: every statistic for the first signal, then for the second, and so on.
+SIGNALS = ["head_x", "head_y"] + [
+    f"{side}_{part}"
+    for side in ("left", "right")
+    for part in (
+        *("wrist_x", "wrist_y"),  # from the nose
+        *("elbow_x", "elbow_y"),  # from mid-shoulders
+        *("forearm_x", "forearm_y"),  # wrist from elbow
+        *("spread", "pinch"),  # fingers
+    )
+]
+STATISTICS = ["seen", "mean", "deviation", "low", "high", "speed", "frequency", "rhythm"]
+
 FINGERTIPS = [4, 8, 12, 16, 20]
 PALM = 9  # base of the middle finger
 
@@ -52,6 +65,12 @@ def windows(track: Track) -> np.ndarray:
     found = [_describe(signals[start : start + size]) for start in starts]
     found = [features for features in found if features is not None]
     return np.array(found) if found else np.empty((0, 0))
+
+
+def statistic(features: np.ndarray, name: str, signals: list[str] = SIGNALS) -> np.ndarray:
+    """Pick one statistic for some signals out of windows(): (windows, signals)."""
+    table = features.reshape(len(features), len(SIGNALS), len(STATISTICS))
+    return table[:, [SIGNALS.index(signal) for signal in signals], STATISTICS.index(name)]
 
 
 def clip_windows(clip: ClipLandmarks) -> np.ndarray:
@@ -133,7 +152,7 @@ def _describe(signals: np.ndarray) -> np.ndarray | None:
         share = present.mean()
         if share < 0.3:
             # Mostly unseen: say so, rather than describe a few stray points.
-            features.append([0.0] * 8)
+            features.append([0.0] * len(STATISTICS))
             continue
         index = np.arange(len(column))
         filled = np.interp(index, index[present], column[present])
