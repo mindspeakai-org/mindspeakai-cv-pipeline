@@ -11,6 +11,7 @@ dependencies = [
     "mediapipe>=1.4.0",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
+    "scikit-learn>=1.10.0",
 ]
 
 [build-system]
@@ -31,3 +32,7 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
