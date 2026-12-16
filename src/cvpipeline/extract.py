@@ -1,5 +1,6 @@
 """Run pose and hand detection over a clip."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -14,6 +15,58 @@ from .video import VideoError
 MAX_PEOPLE = 2
 
 
+@dataclass
+class Frame:
+    """Landmarks for one image. Arrays have the same layout as in ClipLandmarks."""
+
+    pose: np.ndarray
+    pose_world: np.ndarray
+    hands: np.ndarray
+    people: int
+
+
+class Detector:
+    """Finds landmarks in a stream of images. Use one per video or camera."""
+
+    def __init__(self):
+        self._pose = vision.PoseLandmarker.create_from_options(
+            vision.PoseLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(ensure_model("pose"))),
+                running_mode=vision.RunningMode.VIDEO,
+                num_poses=MAX_PEOPLE,
+            )
+        )
+        self._hands = vision.HandLandmarker.create_from_options(
+            vision.HandLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(ensure_model("hand"))),
+                running_mode=vision.RunningMode.VIDEO,
+                num_hands=2 * MAX_PEOPLE,
+            )
+        )
+
+    def __enter__(self) -> "Detector":
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.close()
+
+    def close(self) -> None:
+        self._pose.close()
+        self._hands.close()
+
+    def detect(self, bgr: np.ndarray, time_ms: int) -> Frame:
+        """time_ms must increase with every call."""
+        height, width = bgr.shape[:2]
+        image = mp.Image(
+            image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        )
+        pose, world, people = _main_person(self._pose.detect_for_video(image, time_ms))
+        found = [
+            _points(hand) for hand in self._hands.detect_for_video(image, time_ms).hand_landmarks
+        ]
+        return Frame(pose, world, assign_hands(pose, found, width / height), people)
+
+
 def extract(video: Path) -> ClipLandmarks:
     """Extract landmarks from a constant frame rate video (see video.transcode)."""
     capture = cv2.VideoCapture(str(video))
@@ -21,56 +74,29 @@ def extract(video: Path) -> ClipLandmarks:
     if not capture.isOpened() or not fps:
         raise VideoError("Could not open video")
 
-    pose_options = vision.PoseLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(ensure_model("pose"))),
-        running_mode=vision.RunningMode.VIDEO,
-        num_poses=MAX_PEOPLE,
-    )
-    hand_options = vision.HandLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(ensure_model("hand"))),
-        running_mode=vision.RunningMode.VIDEO,
-        num_hands=2 * MAX_PEOPLE,
-    )
-
-    poses, worlds, hands, people = [], [], [], []
+    frames: list[Frame] = []
     width = height = 0
     try:
-        with (
-            vision.PoseLandmarker.create_from_options(pose_options) as pose_model,
-            vision.HandLandmarker.create_from_options(hand_options) as hand_model,
-        ):
+        with Detector() as detector:
             while True:
-                ok, frame = capture.read()
+                ok, image = capture.read()
                 if not ok:
                     break
-                height, width = frame.shape[:2]
-                image = mp.Image(
-                    image_format=mp.ImageFormat.SRGB,
-                    data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB),
-                )
-                timestamp = round(len(poses) * 1000 / fps)
-                pose_result = pose_model.detect_for_video(image, timestamp)
-                hand_result = hand_model.detect_for_video(image, timestamp)
-
-                pose, world, count = _main_person(pose_result)
-                found = [_points(hand) for hand in hand_result.hand_landmarks]
-                poses.append(pose)
-                worlds.append(world)
-                people.append(count)
-                hands.append(assign_hands(pose, found, width / height))
+                height, width = image.shape[:2]
+                frames.append(detector.detect(image, round(len(frames) * 1000 / fps)))
     finally:
         capture.release()
 
-    if not poses:
+    if not frames:
         raise VideoError("Video has no frames")
     return ClipLandmarks(
         fps=fps,
         width=width,
         height=height,
-        pose=np.array(poses, dtype=np.float32),
-        pose_world=np.array(worlds, dtype=np.float32),
-        hands=np.array(hands, dtype=np.float32),
-        people=np.array(people, dtype=np.int16),
+        pose=np.array([f.pose for f in frames], dtype=np.float32),
+        pose_world=np.array([f.pose_world for f in frames], dtype=np.float32),
+        hands=np.array([f.hands for f in frames], dtype=np.float32),
+        people=np.array([f.people for f in frames], dtype=np.int16),
     )
 
 
