@@ -1,0 +1,33 @@
+[project]
+name = "cvpipeline"
+version = "0.1.0"
+description = "Landmark extraction and quality checks for activity clips"
+readme = "README.md"
+authors = [
+    { name = "Chaal Pritam", email = "chaalpritam@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mediapipe>=1.4.0",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.6,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[project.scripts]
+cvpipeline = "cvpipeline.cli:main"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
