@@ -1,7 +1,7 @@
 # pipeline
 
 Turns recorded clips into pose and hand landmarks, checks whether each take is usable, and trains
-a model that recognises the activity in recordings or live video.
+a model that recognises the activity, the person and their style in recordings or live video.
 Has no knowledge of the API or database.
 
 Needs [uv](https://docs.astral.sh/uv/) and `ffmpeg`.
@@ -14,7 +14,7 @@ uv run cvpipeline clip.webm out/     # writes out/video.mp4 and out/landmarks.np
 uv run pytest
 ```
 
-The first run downloads two MediaPipe models to `~/.cache/cvpipeline/models`
+The first run downloads the pretrained models (about 55 MB) to `~/.cache/cvpipeline/models`
 (change with `CVPIPELINE_MODELS`). After that nothing leaves the machine.
 
 ## What it produces
@@ -60,3 +60,36 @@ source videos. This is much harder than the demo: strangers, odd angles, low res
 So it stays quiet when it doesn't know, but does not generalise to strangers from this little
 data. Expect to record the people you want to recognise. Camera position matters: 57% of hair
 brushing clips filmed from the front were usable, 22% from behind, 14% of close-ups.
+
+## Recognising people
+
+`faces.py` finds faces (YuNet, MIT licence) and compares them (SFace, Apache 2.0). `identity.py`
+keeps a name on a body while the face is hidden, and drops it when the body leaves or jumps.
+
+The match cutoff of 0.4 was chosen on 2,200 LFW pairs: it accepted 98% of same-person pairs and
+none of the 1,100 different-person pairs. Close relatives will be harder. It does not check that
+the face is live, so a photo can pass: use it to personalise, not for security.
+
+## Recognising styles
+
+`style.py` learns how each person does each activity, **from movement alone**. It needs 5 usable
+clips each from 2 people. Faces are never involved.
+
+It must also not recognise people by their build, or a person copying another could never match
+them. Tested on UTD-MHAD (8 people, 27 actions, 4 repeats each, all in one session):
+
+| Features | Right person, same action | Right person from *other* actions (leak) |
+|---|---|---|
+| Body proportions only | 97% | 69% |
+| Everything | 99% | 73% |
+| **Proportions of movement (used)** | 89% | 35% |
+| Guessing | 12% | 12% |
+
+With the cutoffs applied, that gives 80% right and 4% wrong with 8 people, and 84% and 2% with 3.
+
+Known limits:
+
+- **Not tested across days.** All of that data is one session per person, so some of what
+  identifies them may be how they stood that day. Record 2 or more sessions per person.
+- **Outsiders:** someone who isn't enrolled was matched to an enrolled person's style 42% of the
+  time. A style match alone doesn't mean someone is copying.
