@@ -152,7 +152,9 @@ def train(examples: list[Example]) -> tuple[ActivityModel, Report]:
         usable = [e for e in usable if e.activity != name]
     labels = sorted({e.activity for e in usable})
     if not any(not e.background for e in usable):
-        raise TrainingError(f"Record at least {MIN_CLIPS} usable clips of an activity first")
+        raise TrainingError(
+            ". ".join([f"Record at least {MIN_CLIPS} usable clips of an activity first", *warnings])
+        )
     if len(labels) < 2:
         raise TrainingError(
             f"Record at least {MIN_CLIPS} usable clips of something else to compare {labels[0]}"

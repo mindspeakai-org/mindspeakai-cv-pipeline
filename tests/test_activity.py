@@ -72,6 +72,8 @@ def test_too_little_data():
         train(examples("comb"))
     with pytest.raises(TrainingError, match="an activity"):
         train(examples("still", background=True))
+    with pytest.raises(TrainingError, match="comb was left out: it has 4 clips"):
+        train(examples("comb", count=4) + examples("still", background=True))
     _, report = train(examples("comb") + examples("brush_teeth") + examples("wave", count=3))
     assert any("wave was left out" in w for w in report.warnings)
     assert any("no background" in w for w in report.warnings)
