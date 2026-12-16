@@ -23,3 +23,18 @@ def test_output_has_constant_frame_rate(tmp_path):
     capture = cv2.VideoCapture(str(tmp_path / "out.mp4"))
     assert capture.get(cv2.CAP_PROP_FPS) == FPS
     assert abs(capture.get(cv2.CAP_PROP_FRAME_COUNT) - 2 * FPS) <= 1
+
+
+def test_very_long_or_large_uploads_are_cut_down(tmp_path, monkeypatch):
+    monkeypatch.setattr("cvpipeline.video.MAX_SECONDS", 1)
+    source = tmp_path / "in.avi"
+    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"MJPG"), 10, (1080, 2400))
+    for _ in range(30):
+        writer.write(np.zeros((2400, 1080, 3), dtype=np.uint8))
+    writer.release()
+
+    transcode(source, tmp_path / "out.mp4")
+    capture = cv2.VideoCapture(str(tmp_path / "out.mp4"))
+    assert capture.get(cv2.CAP_PROP_FRAME_COUNT) <= FPS + 1
+    assert capture.get(cv2.CAP_PROP_FRAME_HEIGHT) == 1920
+    assert capture.get(cv2.CAP_PROP_FRAME_WIDTH) == 864

@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 
 FPS = 30
+MAX_SECONDS = 60  # longer is never a take, and would hold up everyone else's
+MAX_SIDE = 1920  # pixels
 
 
 class VideoError(Exception):
@@ -15,6 +17,7 @@ def transcode(source: Path, target: Path) -> None:
 
     Browser recordings have a variable frame rate and often no duration, which breaks seeking
     and makes frame numbers useless as timestamps. After this, frame i is at i / FPS seconds.
+    Anything very long is cut short and anything very large is shrunk.
     """
     command = [
         "ffmpeg", "-v", "error", "-nostdin", "-y",
@@ -22,7 +25,9 @@ def transcode(source: Path, target: Path) -> None:
         "-protocol_whitelist", "file",
         "-i", str(source),
         "-map", "0:v:0", "-an", "-map_metadata", "-1",
-        "-vf", f"fps={FPS},scale=trunc(iw/2)*2:trunc(ih/2)*2",
+        "-t", str(MAX_SECONDS),
+        "-vf", f"fps={FPS},scale=w='min(iw,{MAX_SIDE})':h='min(ih,{MAX_SIDE})'"
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         str(target),
