@@ -118,3 +118,29 @@ person's own clip stands in for a *perfect* copy. Real copies are imperfect and 
 data, so expect somewhat worse. It misses copies on purpose: a wrong accusation is the worse
 mistake. To measure it properly, record people deliberately copying each other. Those clips are
 never trained on.
+
+## Running on a device
+
+The device needs a camera, this package and a **bundle**: the trained models, names and enrolled
+faces, exported from the dashboard's data (see the `backend` README). It needs no server and no
+network once the pretrained models are downloaded.
+
+```sh
+cvdevice run bundle/                  # one line of JSON each time something changes
+cvdevice run bundle/ --video a.mp4    # the same, from a recording
+cvdevice benchmark bundle/ a.mp4      # is this hardware fast enough?
+```
+
+```json
+{"at": "...", "seconds": 17.3, "present": true, "person": "Sam", "stranger": false, "activity": "Combing", "copying": "Alex"}
+```
+
+Images are dropped as soon as they have been looked at. Nothing is saved or sent.
+
+On an Apple M4 it takes 28 ms a frame (36 frames a second) and about 470 MB of memory, nearly all of
+it for finding landmarks. It aims for 15 frames a second and needs at least 8. Run the benchmark on
+the real hardware before choosing it; MediaPipe must also support its processor and system.
+
+A bundle is plain numbers, so opening one can't run code, and scikit-learn isn't needed to use it.
+**It is personal data.** Deleting someone from the dashboard does not reach bundles already copied
+to devices: export again and replace them.
