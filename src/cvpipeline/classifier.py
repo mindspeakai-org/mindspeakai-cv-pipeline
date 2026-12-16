@@ -5,14 +5,14 @@ Used for which activity this is (activity.py) and whose way of doing it (style.p
 
 from collections import Counter
 from collections.abc import Callable, Hashable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import joblib
 import numpy as np
 from sklearn.ensemble import ExtraTreesClassifier
 
-FORMAT = 2  # raise when features change, so old models are retrained rather than misread
+FORMAT = 3  # raise when features change, so old models are retrained rather than misread
 MIN_CLIPS = 5
 MAX_FOLDS = 5
 CUTOFFS = [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8]
@@ -58,6 +58,9 @@ class Prediction:
     confidence: float
     scores: dict[str, float]
     familiar: bool  # False if this movement is unlike anything recorded
+    # How far this is from each label's own clips. 1 is as far as that label's clips usually get
+    # from each other, so above 1 is unusual for them.
+    strangeness: dict[str, float] = field(default_factory=dict)
 
 
 def _apply_cutoff(prediction: Prediction, cutoff: float) -> Prediction:
@@ -86,16 +89,26 @@ class Classifier:
         self.spread = np.maximum(x.std(axis=0), MIN_SPREAD)
         self.known = self._scale(x)
         self.limit = self._usual_distance(examples) * caution.novelty_slack
+        self.owners = y
+        self.usual = {label: self._usual_distance(examples, label) for label in self.labels}
 
-    def _usual_distance(self, examples: list[Example]) -> float:
-        """How far a genuine clip sits from the closest clip recorded at another time."""
+    def _usual_distance(self, examples: list[Example], label: str | None = None) -> float:
+        """How far a genuine clip sits from the closest one recorded at another time.
+
+        With a label, only that label's clips are compared, with each other.
+        """
         clips = np.concatenate([[i] * len(e.features) for i, e in enumerate(examples)])
+        pool = [i for i, e in enumerate(examples) if label in (None, e.label)]
         distances = []
-        for i, example in enumerate(examples):
-            others = [j for j, e in enumerate(examples) if e.session != example.session]
-            if not any(examples[j].label == example.label for j in others):
-                others = [j for j in range(len(examples)) if j != i]
-            distances.append(_nearest(self.known[clips == i], self.known[np.isin(clips, others)]))
+        for i in pool:
+            others = [j for j in pool if examples[j].session != examples[i].session]
+            if not any(examples[j].label == examples[i].label for j in others):
+                others = [j for j in pool if j != i]
+            if others:
+                mine, rest = self.known[clips == i], self.known[np.isin(clips, others)]
+                distances.append(_nearest(mine, rest))
+        if not distances:
+            return 0.0
         return float(np.percentile(np.concatenate(distances), NOVELTY_PERCENTILE))
 
     def _scale(self, x: np.ndarray) -> np.ndarray:
@@ -103,16 +116,24 @@ class Classifier:
 
     def predict(self, x: np.ndarray) -> list[Prediction]:
         """One prediction per window."""
-        distances = _nearest(self._scale(x), self.known)
+        scaled = self._scale(x)
+        distances = _nearest(scaled, self.known)
+        strangeness = {
+            label: _nearest(scaled, self.known[self.owners == label]) / max(usual, 1e-6)
+            for label, usual in self.usual.items()
+        }
         predictions = []
-        for row, distance in zip(self.forest.predict_proba(x), distances, strict=True):
+        for i, (row, distance) in enumerate(
+            zip(self.forest.predict_proba(x), distances, strict=True)
+        ):
             familiar = bool(distance <= self.limit)
             scores = {name: float(p) for name, p in zip(self.labels, row, strict=True)}
             label, confidence = max(scores.items(), key=lambda item: item[1])
             if label in self.background:
                 # Torn between two kinds of background is still certain it's background.
                 confidence = sum(scores[name] for name in self.background if name in scores)
-            prediction = Prediction(label, confidence, scores, familiar)
+            odd = {name: float(values[i]) for name, values in strangeness.items()}
+            prediction = Prediction(label, confidence, scores, familiar, odd)
             predictions.append(_apply_cutoff(prediction, self.cutoff))
         return predictions
 
