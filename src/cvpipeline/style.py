@@ -10,7 +10,6 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import joblib
 import numpy as np
 
 from .classifier import (
@@ -150,11 +149,15 @@ class StyleModel:
         return classifier.predict(style_features(features)) if classifier else None
 
     def save(self, path: Path) -> None:
+        import joblib
+
         joblib.dump(self, path, compress=3)
 
     @classmethod
     def load(cls, path: Path) -> "StyleModel | None":
         """Only load files this program wrote: the format can run code. None if outdated."""
+        import joblib
+
         try:
             model = joblib.load(path)
         except (AttributeError, ImportError):

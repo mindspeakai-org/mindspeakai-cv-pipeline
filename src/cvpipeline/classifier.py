@@ -8,9 +8,7 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-import joblib
 import numpy as np
-from sklearn.ensemble import ExtraTreesClassifier
 
 FORMAT = 3  # raise when features change, so old models are retrained rather than misread
 MIN_CLIPS = 5
@@ -72,6 +70,9 @@ class Classifier:
     def __init__(
         self, examples: list[Example], cutoff: float = DEFAULT_CUTOFF, caution: Caution = STRICT
     ):
+        # Imported here so that a device, which never trains, doesn't need scikit-learn.
+        from sklearn.ensemble import ExtraTreesClassifier
+
         self.cutoff = cutoff
         x = np.concatenate([e.features for e in examples])
         y = np.concatenate([[e.label] * len(e.features) for e in examples])
@@ -138,11 +139,15 @@ class Classifier:
         return predictions
 
     def save(self, path: Path) -> None:
+        import joblib
+
         joblib.dump(self, path, compress=3)
 
     @classmethod
     def load(cls, path: Path) -> "Classifier | None":
         """Only load files this program wrote: the format can run code. None if outdated."""
+        import joblib
+
         try:
             model = joblib.load(path)
         except (AttributeError, ImportError):  # written by an older version of this package
