@@ -1,21 +1,74 @@
-# pipeline
+# Pipeline
 
-Turns recorded clips into pose and hand landmarks, checks whether each take is usable, and trains
-a model that recognises the activity, the person and their style in recordings or live video.
-Has no knowledge of the API or database.
+The computer vision for a project that learns **what** people are doing and **how each person does
+it**, such as the way they comb their hair, and then recognises it live from a camera. It can even
+notice when one person imitates another.
 
-Needs [uv](https://docs.astral.sh/uv/) and `ffmpeg`.
+This repository turns video into body and hand positions, checks whether each take is usable, trains
+the models, and recognises activities, people and styles. It knows nothing about the API or database,
+so it can also run by itself on a small device.
 
-## Use
+| Repository | Role |
+|---|---|
+| [mindspeakai-cv-demo](https://github.com/mindspeakai-org/mindspeakai-cv-demo) | **Start here.** Explains the project and runs everything together |
+| [mindspeakai-cv-frontend](https://github.com/mindspeakai-org/mindspeakai-cv-frontend) | The dashboard |
+| [mindspeakai-cv-backend](https://github.com/mindspeakai-org/mindspeakai-cv-backend) | The API, which imports this |
+| mindspeakai-cv-pipeline | This one |
+
+## How it works
+
+1. **Find the body.** Pretrained models mark 33 points on the body and 21 on each hand in every
+   frame. These points are called *landmarks*.
+2. **Describe the movement.** Every 2 seconds of landmarks becomes a list of numbers: where the hands
+   are, how far and fast they move, and their rhythm.
+3. **Learn from examples.** Small classifiers learn which numbers go with which activity, and with
+   which person's way of doing it. They train on an ordinary processor, with no GPU.
+4. **Say "unsure" when unsure.** A wrong answer is treated as worse than none.
+
+Only step 3 learns from our clips. Nothing in steps 1 and 2 is trained here.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/) (it installs Python for you) and
+[ffmpeg](https://ffmpeg.org).
 
 ```sh
+git clone https://github.com/mindspeakai-org/mindspeakai-cv-pipeline.git
+cd mindspeakai-cv-pipeline
 uv sync
-uv run cvpipeline clip.webm out/     # writes out/video.mp4 and out/landmarks.npz
-uv run pytest
+uv run cvpipeline clip.webm out/
 ```
+
+Use any short video of one person, with their head, shoulders and hands in view. This writes
+`out/video.mp4` and `out/landmarks.npz`, and prints whether the take is usable and why.
 
 The first run downloads the pretrained models (about 55 MB) to `~/.cache/cvpipeline/models`
 (change with `CVPIPELINE_MODELS`). After that nothing leaves the machine.
+
+Training needs recordings sorted by person and activity, which is what the dashboard is for. To do
+that, run the whole project from the main repository.
+
+## Finding your way around
+
+| File in `src/cvpipeline/` | What it does |
+|---|---|
+| `video.py`, `extract.py`, `landmarks.py` | Convert a video and find the landmarks in it |
+| `quality.py` | Decide whether a take is usable |
+| `features.py` | Describe movement as numbers |
+| `classifier.py` | The classifier that activities and styles share |
+| `activity.py`, `style.py`, `mimic.py` | What they are doing, whose style it is, and whether they are copying |
+| `faces.py`, `identity.py` | Whose face it is, and keeping track of them |
+| `live.py`, `session.py` | Turn a live camera into steady answers |
+| `device.py`, `bundle.py` | Run on a device with no server |
+| `models.py` | Download and check the pretrained models |
+
+Before committing:
+
+```sh
+uv run pytest
+uv run ruff check .
+uv run ruff format .
+```
 
 ## What it produces
 
