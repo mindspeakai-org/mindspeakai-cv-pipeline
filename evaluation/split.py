@@ -12,7 +12,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-
 from hmdb import parse
 
 TEST_SHARE = 0.2
