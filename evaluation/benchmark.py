@@ -64,10 +64,14 @@ def stgcn_method(with_motion: bool) -> Method:
             raise ValueError("ST-GCN++ embeddings were computed for clips as recorded only")
         track = conditions.apply(condition, clip.landmarks())
         mask = _kept_windows(track)
+        if mask is None:
+            return np.empty((0, 0))
         with np.load(clip.folder / "stgcn.npz") as data:
             embeddings, ok = data["embeddings"], data["ok"]
         if len(mask) != len(ok):
             raise ValueError(f"Windows don't line up for {clip.name}")
+        if (mask & ~ok).any():  # its embedding is zeros: never use it as if it were real
+            raise ValueError(f"{clip.name} has windows the product keeps but ST-GCN++ didn't embed")
         embeddings = embeddings[mask].astype(np.float64)
         if not len(embeddings):
             return np.empty((0, 0))
@@ -80,13 +84,14 @@ def stgcn_method(with_motion: bool) -> Method:
     return Method(name, Config(), features, unavailable)
 
 
-def _kept_windows(track: Track) -> np.ndarray:
-    """Which windows laid out every STEP from the start features.windows() keeps."""
+def _kept_windows(track: Track) -> np.ndarray | None:
+    """Which windows laid out every STEP from the start features.windows() keeps, or None if the
+    body was never visible enough for any."""
     import cvpipeline.features as F
 
     signals = F._signals(track)
     if signals is None:
-        return np.zeros(0, bool)
+        return None
     size = round(F.WINDOW * F.RATE)
     starts = configured._starts(len(signals))
     return np.array([F._describe(signals[s : s + size]) is not None for s in starts], bool)
