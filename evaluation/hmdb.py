@@ -25,7 +25,7 @@ BACKGROUND = ["chew", "talk", "smile", "laugh", "wave", "clap"]
 UNKNOWN = ["pour", "shoot_gun", "punch", "throw"]
 
 
-@dataclass
+@dataclass(frozen=True)
 class Clip:
     name: str
     label: str
