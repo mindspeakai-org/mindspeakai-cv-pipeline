@@ -16,6 +16,8 @@ view, so the body's height can't be used).
 import argparse
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from zipfile import BadZipFile
 
 import numpy as np
 
@@ -27,10 +29,39 @@ COCO = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
 SHOULDER_PIXELS = 0.8 * 540 * 0.26  # a typical NTU60 person's shoulder width, in its picture
 VISIBLE = 0.5
 TORSO = 1.4  # shoulder widths from mid-shoulders down to mid-hips
+EMBEDDING_WIDTH = 256
+
+
+def load_embeddings(path: Path, spans: list[tuple[float, float]], digest: str | None = None):
+    """Validate row identity before pairing a cached embedding with a motion window."""
+    expected = np.asarray(spans).reshape(-1, 2)
+    try:
+        with np.load(path, allow_pickle=False) as data:
+            actual, embeddings, ok = data["spans"], data["embeddings"], data["ok"]
+            if digest and "checkpoint" in data and data["checkpoint"].item() != digest:
+                raise ValueError("checkpoint changed")
+        # Allow one microsecond of rounding, far below a 15 Hz sample.
+        if (
+            actual.shape != expected.shape
+            or actual.dtype.kind not in "fiu"
+            or not np.allclose(actual, expected, rtol=0, atol=1e-6)
+        ):
+            raise ValueError("window timestamps differ")
+        if ok.shape != (len(expected),) or ok.dtype != np.bool_:
+            raise ValueError("invalid embedding mask")
+        if embeddings.shape != (len(expected), EMBEDDING_WIDTH) or embeddings.dtype.kind != "f":
+            raise ValueError("invalid embedding dimensions or type")
+        if not np.isfinite(embeddings[ok]).all():
+            raise ValueError("non-finite embedding")
+    except (BadZipFile, OSError, EOFError, KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"{path}: {error}. Regenerate with stgcn_embed.py") from error
+    return embeddings, ok
 
 
 def windows_of(times: np.ndarray) -> list[tuple[float, float]]:
     """(start, end) of each window, as features.windows() lays them out."""
+    if len(times) < 2:
+        return []
     total = int(np.floor((times[-1] - times[0]) * RATE + 1e-6)) + 1
     size, step = round(WINDOW * RATE), round(STEP * RATE)
     if total < size:
@@ -88,19 +119,24 @@ def main() -> None:
     from home_tower import stgcn
 
     torch.set_num_threads(args.threads)
-    model, _digest = stgcn.load_model(args.weights)
+    model, digest = stgcn.load_model(args.weights)
     clips = sorted(args.cache.glob("*/*/landmarks.npz"))
     for number, path in enumerate(clips, 1):
         target = path.with_name("stgcn.npz")
-        if target.exists():
-            continue
         with np.load(path, allow_pickle=False) as data:
             pose = data["pose"].astype(np.float64)
             fps, width, height = float(data["fps"]), int(data["width"]), int(data["height"])
         times = np.arange(len(pose)) / fps
-        spans = windows_of(times) if len(times) > 1 else []
+        spans = windows_of(times)
+        if target.exists():
+            try:
+                load_embeddings(target, spans, digest)
+            except ValueError as error:
+                print(error, file=sys.stderr)
+            else:
+                continue
         inputs = [prepare(times, pose, width / height, *span) for span in spans]
-        embeddings = np.zeros((len(spans), 256), np.float32)
+        embeddings = np.zeros((len(spans), EMBEDDING_WIDTH), np.float32)
         ok = np.array([len(x) == CLIP_LEN for x in inputs], bool)
         if ok.any():
             batch = torch.from_numpy(np.stack([x for x in inputs if len(x)]))[:, None]
@@ -108,7 +144,21 @@ def main() -> None:
                 embeddings[ok] = np.concatenate(
                     [model(batch[i : i + 32]).numpy() for i in range(0, len(batch), 32)]
                 )
-        np.savez(target, embeddings=embeddings, ok=ok, spans=np.array(spans).reshape(-1, 2))
+        with NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+            pending = Path(temp.name)
+            try:
+                np.savez(
+                    temp,
+                    embeddings=embeddings,
+                    ok=ok,
+                    spans=np.array(spans).reshape(-1, 2),
+                    checkpoint=digest,
+                )
+                temp.flush()
+                load_embeddings(pending, spans, digest)
+                pending.replace(target)
+            finally:
+                pending.unlink(missing_ok=True)
         if number % 50 == 0:
             print(f"{number}/{len(clips)}", flush=True)
 

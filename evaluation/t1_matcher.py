@@ -103,7 +103,8 @@ def library_of(clips: list[Clip], vectors: dict[str, np.ndarray]) -> dict[str, n
 
 
 def run(clips: list[Clip], part: str, calibrated: bool, features: str = "stgcn") -> dict:
-    raw = {c.name: v for c in clips if (v := embedding(c, features)) is not None}
+    selected = benchmark.part_of(clips, "dev") if part == "dev" else clips
+    raw = {c.name: v for c in selected if (v := embedding(c, features)) is not None}
     outcomes, trained = [], []
     for train, test in benchmark.splits(clips, part):
         # As the product trains: usable clips, activities and background (never unknown).
@@ -178,6 +179,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path(__file__).with_name("results"))
     args = parser.parse_args()
     clips = hmdb.load(args.cache)
+    args.out.mkdir(parents=True, exist_ok=True)
     # The shipped threshold belongs to the ST-GCN++ embeddings; other features are calibrated only.
     for calibrated in (False, True) if args.features == "stgcn" else (True,):
         result = run(clips, args.part, calibrated, args.features)

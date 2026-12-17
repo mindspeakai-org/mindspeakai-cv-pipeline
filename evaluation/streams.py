@@ -73,7 +73,7 @@ def recognising_with(method: benchmark.Method, rules: dict[str, float] | None = 
             setattr(live_module, name, value)
 
 
-def play(model, track: Track, stream: int) -> tuple[list[Episode], list[float]]:
+def play(model, track: Track, stream: int, end: float) -> tuple[list[Episode], list[float]]:
     """Feed one stream of landmarks to a fresh recognizer: what it announced, and how long each
     decision took."""
     recognizer = LiveRecognizer(model)
@@ -94,7 +94,7 @@ def play(model, track: Track, stream: int) -> tuple[list[Episode], list[float]]:
             current = Episode(said, stream, float(seconds), float(seconds))
             episodes.append(current)
     if current:
-        current.end = float(track.times[-1])
+        current.end = end
     return episodes, costs
 
 
@@ -102,17 +102,24 @@ def joined(clips: list[Clip], condition: str) -> tuple[Track, list[tuple[Clip, f
     """Clips end to end as one track, and where each sits."""
     parts, placed, offset = [], [], 0.0
     for clip in clips:
-        track = conditions.apply(condition, clip.landmarks())
-        if len(track.times) < 2:
+        landmarks = clip.landmarks()
+        if not landmarks.frames:
             continue
+        track = conditions.apply(condition, landmarks)
         times = track.times - track.times[0] + offset
         # Each clip keeps its own picture shape: scale x so the stream can use one aspect.
         pose, hands = track.pose.copy(), track.hands.copy()
         pose[:, :, 0] *= track.aspect
         hands[:, :, :, 0] *= track.aspect
         parts.append((times, pose, hands))
-        placed.append((clip, times[0], times[-1]))
-        offset = times[-1] + 1 / 30
+        # Downsampling keeps the source duration, including the final frame.
+        duration = landmarks.duration
+        if condition.startswith("speed"):
+            duration /= float(condition[5:])
+        placed.append((clip, offset, offset + duration))
+        offset += duration
+    if not parts:
+        return Track(np.empty(0), np.empty((0, 33, 4)), np.empty((0, 2, 21, 3)), 1.0), []
     times = np.concatenate([p[0] for p in parts])
     pose = np.concatenate([p[1] for p in parts])
     hands = np.concatenate([p[2] for p in parts])
@@ -120,36 +127,67 @@ def joined(clips: list[Clip], condition: str) -> tuple[Track, list[tuple[Clip, f
 
 
 def score(segments: list[Segment], episodes: list[Episode], activities: list[str]) -> dict:
-    """One record per segment, so that results can be resampled by source."""
+    """Half-open intervals. Each announcement belongs to one record for counting."""
 
     def overlaps(e: Episode, s: Segment) -> bool:
-        return e.stream == s.stream and e.start <= s.end + LAG and e.end >= s.start
+        return e.stream == s.stream and e.start <= s.end + LAG and e.end > s.start
 
-    wanted = [s for s in segments if s.label in activities]
-    right = [e for e in episodes if any(overlaps(e, s) and s.label == e.label for s in wanted)]
-    wrong = [e for e in episodes if e not in right and any(overlaps(e, s) for s in wanted)]
-    alarms = [e for e in episodes if e not in right and e not in wrong]
+    # Overlapping annotations count as separate activities, but each second
+    # contributes only once to the duration of the recording.
+    segments = sorted(segments, key=lambda s: (s.stream, s.start))
     records = []
+    ends = {}
     for s in segments:
-        own = [e for e in episodes if overlaps(e, s) and e.label == s.label]
-        starting = [e for e in episodes if e.stream == s.stream and s.start <= e.start < s.end]
+        if s.end < s.start:
+            raise ValueError(f"Invalid segment: {s}")
+        start = max(s.start, ends.get(s.stream, s.start))
+        ends[s.stream] = max(start, s.end)
         record = {
             "label": s.label,
             "source": s.source,
-            "seconds": s.end - s.start,
-            "false_alarms": sum(e in alarms for e in starting),
-            "wrong_activity": sum(e in wrong for e in starting),
+            "seconds": max(0.0, s.end - start),
+            "false_alarms": 0,
+            "wrong_activity": 0,
+            "correct_announcements": 0,
         }
         if s.label in activities:
-            first = min((e.start for e in own), default=None)
-            covered = sum(max(0.0, min(e.end, s.end) - max(e.start, s.start)) for e in own)
+            own = [e for e in episodes if overlaps(e, s) and e.label == s.label]
+            first = min((max(e.start, s.start) for e in own), default=None)
+            covered = 0.0
+            cursor = s.start
+            for e in sorted(own, key=lambda e: e.start):
+                covered += max(0.0, min(e.end, s.end) - max(e.start, cursor))
+                cursor = max(cursor, e.end)
             record |= {
                 "found": bool(own),
                 "latency": None if first is None else max(first - s.start, 0.0),
                 "pieces": len(own),  # 1 is steady; more means the announcement flickered
-                "coverage": covered / max(s.end - (first or s.start), 1e-6) if own else 0.0,
+                "coverage": min(1.0, covered / (s.end - first))
+                if first is not None and first < s.end
+                else 0.0,
             }
         records.append(record)
+    for episode in episodes:
+        same = [i for i, s in enumerate(segments) if s.stream == episode.stream]
+        matches = [
+            i for i in same if segments[i].label in activities and overlaps(episode, segments[i])
+        ]
+        correct = [i for i in matches if segments[i].label == episode.label]
+        if correct:
+            records[correct[0]]["correct_announcements"] += 1
+        elif matches:
+            records[matches[0]]["wrong_activity"] += 1
+        else:
+            # Prefer the segment starting at a shared boundary. Older inputs
+            # can use the last frame timestamp as an inclusive endpoint.
+            owner = next(
+                (i for i in same if segments[i].start <= episode.start < segments[i].end), None
+            )
+            if owner is None:
+                owner = next((i for i in same if segments[i].end == episode.start), None)
+            if owner is None:
+                raise ValueError(f"Announcement outside labelled stream: {episode}")
+            records[owner]["false_alarms"] += 1
     return {"records": records, "summary": summarise(records, activities)}
 
 
@@ -167,9 +205,11 @@ def summarise(records: list[dict], activities: list[str]) -> dict:
     }
     false_alarms = sum(r["false_alarms"] for r in records)
     wrong = sum(r["wrong_activity"] for r in records)
-    announced = len(found) + false_alarms + wrong
+    correct = sum(r.get("correct_announcements", int(r.get("found", False))) for r in records)
+    announced = correct + false_alarms + wrong
     return {
         "hours": hours,
+        "other_hours": other_hours,
         "activity_segments": len(wanted),
         "found": len(found),
         "missed": len(wanted) - len(found),
@@ -178,7 +218,7 @@ def summarise(records: list[dict], activities: list[str]) -> dict:
         "false_alarms": false_alarms,
         "false_alarms_per_hour": false_alarms / other_hours if other_hours else 0.0,
         "wrong_activity": wrong,
-        "share_of_announcements_right": len(found) / announced if announced else None,
+        "share_of_announcements_right": correct / announced if announced else None,
         "median_latency": float(np.median([r["latency"] for r in found])) if found else None,
         "pieces_per_found": float(np.mean([r["pieces"] for r in found])) if found else None,
         "coverage_after_first": float(np.mean([r["coverage"] for r in found])) if found else None,
@@ -210,7 +250,9 @@ def run(
                     length = 0.0
             for group in filter(None, groups):
                 track, placed = joined(group, condition)
-                found, spent = play(model, track, stream)
+                if not placed:
+                    continue
+                found, spent = play(model, track, stream, placed[-1][2])
                 episodes += found
                 costs += spent
                 segments += [
@@ -218,6 +260,8 @@ def run(
                     for c, a, b in placed
                 ]
                 stream += 1
+    if not costs:
+        raise ValueError("No stream frames available for evaluation")
     scored = score(segments, episodes, activities)
     return {
         "kind": "joined",

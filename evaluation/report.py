@@ -44,12 +44,16 @@ def bootstrap(
 
     rng = np.random.default_rng(0)
     point = value(sources)
+    if not np.isfinite(point):
+        return point, np.nan, np.nan
     draws = [value(rng.choice(sources, size=len(sources))) for _ in range(RESAMPLES)]
     low, high = np.nanpercentile(draws, [2.5, 97.5])
     return point, float(low), float(high)
 
 
 def show(found: tuple[float, float, float], scale: float = 100, digits: int = 1) -> str:
+    if not np.isfinite(found[0]):
+        return "undefined"
     point, low, high = (x * scale for x in found)
     return f"{point:.{digits}f} [{low:.{digits}f}, {high:.{digits}f}]"
 
@@ -73,7 +77,10 @@ def clip_metrics(activities: list[str]) -> dict[str, Callable[[list[dict]], floa
 
 def clips_report(files: list[Path], subset: str, condition: str) -> str:
     results = [json.loads(f.read_text()) for f in files]
-    baseline = next((r for r in results if r["method"] == "baseline"), None)
+    baseline = next(
+        (r for r in results if r["method"] == "baseline" and r.get("train_limit") is None),
+        None,
+    )
     lines = []
     for result in results:
         if condition not in result["conditions"]:
@@ -89,7 +96,9 @@ def clips_report(files: list[Path], subset: str, condition: str) -> str:
         }
         sources = len({r["source"] for r in records})
         cutoffs = [t["cutoffs"] for t in result["trained"]]
-        lines.append(f"### {result['method']} ({condition}, {subset} clips)\n")
+        limit = result.get("train_limit")
+        label = result["method"] + (f" (limit {limit})" if limit else "")
+        lines.append(f"### {label} ({condition}, {subset} clips)\n")
         lines.append(
             f"{counts['activity']} activity, {counts['background']} background and "
             f"{counts['unknown']} unknown clips from {sources} source videos. Cutoffs: {cutoffs}\n"
@@ -100,6 +109,10 @@ def clips_report(files: list[Path], subset: str, condition: str) -> str:
             base = baseline["conditions"][condition]["outcomes"]
             if subset == "usable":
                 base = [r for r in base if r["usable"]]
+            if result["part"] != baseline["part"] or activities != baseline["activities"]:
+                raise ValueError("Paired comparisons require the same split and activities")
+            if _population(records) != _population(base):
+                raise ValueError("Paired comparisons require the same clips")
         for name, metric in metrics.items():
             scale = 1 if name == "macro F1" else 100
             digits = 3 if name == "macro F1" else 1
@@ -113,10 +126,10 @@ def clips_report(files: list[Path], subset: str, condition: str) -> str:
                 f"| {c['f1']:.3f} |"
             )
         lines.append(f"\nActivity clips: {s['activity_stages']}")
-        lines.append(
-            f"AUROC activity vs background {s['auroc_activity_vs_background'] or 0:.3f}, "
-            f"vs unknown {s['auroc_activity_vs_unknown'] or 0:.3f}\n"
-        )
+        for role in ("background", "unknown"):
+            auc = s[f"auroc_activity_vs_{role}"]
+            value = "undefined" if auc is None else f"{auc:.3f}"
+            lines.append(f"AUROC activity vs {role} {value}\n")
     return "\n".join(lines)
 
 
@@ -147,6 +160,7 @@ def streams_report(files: list[Path]) -> str:
     for result in results:
         records, activities = result["records"], result["activities"]
         s = result["summary"]
+        other_hours = summarise_stream(records, activities)["other_hours"]
         rules = ", ".join(f"{k}={v}" for k, v in (result.get("rules") or {}).items()) or "product"
 
         def recall(r, a=activities):
@@ -161,7 +175,8 @@ def streams_report(files: list[Path]) -> str:
             f"| {result['method']} | {result['kind']} | {result['condition']} | {rules} "
             f"| {show(bootstrap(records, recall))} ({s['found']}/{s['activity_segments']}) "
             f"| {show(bootstrap(records, alarms), 1)} ({s['false_alarms']} in "
-            f"{s['hours']:.2f} h) | {s['wrong_activity']} | {latency} | {pieces} "
+            f"{other_hours:.3f} h of other movement) | {s['wrong_activity']} "
+            f"| {latency} | {pieces} "
             f"| {result['decision_ms']['median']:.0f} ms |"
         )
     return "\n".join(lines)
@@ -189,17 +204,53 @@ def _rate(pair: list[int]) -> float:
     return pair[0] / pair[1] if pair[1] else 0.0
 
 
+def _population(records: list[dict]) -> set[tuple]:
+    population = {(r["clip"], r["source"], r["label"], r["usable"]) for r in records}
+    if len({r["clip"] for r in records}) != len(records):
+        raise ValueError("Duplicate clip in evaluation results")
+    return population
+
+
+def _development_runs(files: list[Path], *, streams: bool) -> dict[str, dict]:
+    runs = {}
+    population = None
+    for path in files:
+        result = json.loads(path.read_text())
+        if not isinstance(result, dict) or result.get("part") != "dev":
+            raise ValueError(f"{path}: selection requires part=dev")
+        if result.get("activities") != ACTIVITIES:
+            raise ValueError(f"{path}: incompatible activities")
+        name = result.get("method")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"{path}: missing method")
+        if streams:
+            if result.get("kind") != "joined" or "condition" not in result:
+                raise ValueError(f"{path}: expected a joined stream with a condition")
+            if result["condition"] != "full" or result.get("rules"):
+                continue
+        elif result.get("train_limit") is not None:
+            continue  # Learning curves do not enter selection.
+        else:
+            if "full" not in result.get("conditions", {}):
+                raise ValueError(f"{path}: missing full clip condition")
+            for condition in result["conditions"].values():
+                if "outcomes" in condition:
+                    actual = _population(condition["outcomes"])
+                    if population is not None and actual != population:
+                        raise ValueError(f"{path}: different DEV clips")
+                    population = actual
+        if name in runs:
+            raise ValueError(f"{path}: duplicate DEV result for {name}")
+        runs[name] = result
+    return runs
+
+
 def selection(clip_files: list[Path], stream_files: list[Path]) -> str:
-    found = [json.loads(f.read_text()) for f in clip_files]
-    # Only runs trained the protocol's way: every activity, no limit on training clips.
-    clips = {
-        r["method"]: r for r in found if not r["train_limit"] and r["activities"] == ACTIVITIES
-    }
-    streams = {}
-    for f in stream_files:
-        r = json.loads(f.read_text())
-        if r["kind"] == "joined" and r["condition"] == "full" and not r.get("rules"):
-            streams[r["method"]] = r["summary"]["false_alarms_per_hour"]
+    clips = _development_runs(clip_files, streams=False)
+    joined = _development_runs(stream_files, streams=True)
+    streams = {name: r["summary"]["false_alarms_per_hour"] for name, r in joined.items()}
+    if "baseline" not in clips or "mirror" not in clips["baseline"]["conditions"]:
+        raise ValueError("Selection needs baseline DEV clips with full and mirror conditions")
 
     def score(method: str, area: str) -> float | None:
         conditions = ["full", "mirror"] if area == "handedness" else ["full"]

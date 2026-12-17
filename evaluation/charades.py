@@ -57,18 +57,17 @@ def load(cache: Path, annotations: Path) -> list[dict]:
     return videos
 
 
-def segments_of(video: dict, track: Track, stream: int) -> list[Segment]:
+def segments_of(video: dict, end: float, stream: int) -> list[Segment]:
     """The labelled activities, and the time between them as other movement."""
-    end = float(track.times[-1])
     found = [
         Segment(label, video["subject"], stream, max(a, 0.0), min(b, end))
         for label, a, b in video["activities"]
-        if a < end
+        if max(a, 0.0) < min(b, end)
     ]
     busy = sorted((s.start, s.end) for s in found)
     cursor = 0.0
     for a, b in busy + [(end, end)]:
-        if a - cursor > 0.5:
+        if a > cursor:
             found.append(Segment("other", video["subject"], stream, cursor, a))
         cursor = max(cursor, b)
     return found
@@ -80,11 +79,12 @@ def run(hmdb_clips, videos: list[dict], name: str, rules: dict | None = None) ->
     segments, episodes, costs = [], [], []
     with recognising_with(method, rules):
         for stream, video in enumerate(videos):
-            track = Track.from_clip(ClipLandmarks.load(video["folder"] / "landmarks.npz"))
-            found, spent = play(model, track, stream)
+            landmarks = ClipLandmarks.load(video["folder"] / "landmarks.npz")
+            track = Track.from_clip(landmarks)
+            found, spent = play(model, track, stream, landmarks.duration)
             episodes += found
             costs += spent
-            segments += segments_of(video, track, stream)
+            segments += segments_of(video, landmarks.duration, stream)
     return {
         "kind": "charades",
         "method": method.name,
@@ -114,6 +114,7 @@ def main() -> None:
 
     clips = hmdb.load(args.hmdb)
     videos = load(args.charades, args.annotations)
+    args.out.mkdir(parents=True, exist_ok=True)
     for name in args.methods.split(","):
         result = run(clips, videos, name)
         path = args.out / f"charades-{result['method']}.json"

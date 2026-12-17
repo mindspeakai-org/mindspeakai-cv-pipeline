@@ -25,6 +25,7 @@ import conditions
 import configured
 import hmdb
 import numpy as np
+import stgcn_embed
 from configured import Config
 from hmdb import ACTIVITIES, Clip
 
@@ -66,8 +67,9 @@ def stgcn_method(with_motion: bool) -> Method:
         mask = _kept_windows(track)
         if mask is None:
             return np.empty((0, 0))
-        with np.load(clip.folder / "stgcn.npz") as data:
-            embeddings, ok = data["embeddings"], data["ok"]
+        embeddings, ok = stgcn_embed.load_embeddings(
+            clip.folder / "stgcn.npz", stgcn_embed.windows_of(track.times)
+        )
         if len(mask) != len(ok):
             raise ValueError(f"Windows don't line up for {clip.name}")
         if (mask & ~ok).any():  # its embedding is zeros: never use it as if it were real

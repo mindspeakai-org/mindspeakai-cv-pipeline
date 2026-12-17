@@ -72,5 +72,10 @@ Every result is reported, including any that are worse than the baseline.
 - **Comparisons added, which choose nothing.** The reference project's few-shot matcher on the same
   folds and ST-GCN++ embeddings (`t1_matcher.py`), the same matcher on the product's own features,
   and a learning curve of the baseline (`--train-limit 10` and `20`). Because they were added after
-  DEV was seen, none of them is part of the final test below. Any that is pursued needs its own
+  DEV was seen, none of them is part of the final test above. Any that is pursued needs its own
   written candidate entry before TEST is used.
+- **Evaluation corrections.** The selector now checks DEV metadata and rejects duplicate runs.
+  ST-GCN++ cache validation checks the start and end of each window. Joined streams use the full
+  source duration, including the final frame. Consecutive intervals share a boundary and the
+  following interval owns an announcement starting there. Each announcement is counted once.
+  The one-second recognition allowance, candidate list, selection margins and split are unchanged.
