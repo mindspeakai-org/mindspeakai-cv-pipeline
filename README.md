@@ -112,7 +112,9 @@ source videos. This is much harder than the demo: strangers, odd angles, low res
 
 So it stays quiet when it doesn't know, but does not generalise to strangers from this little
 data. Expect to record the people you want to recognise. Camera position matters: 57% of hair
-brushing clips filmed from the front were usable, 22% from behind, 14% of close-ups.
+brushing clips filmed from the front were usable, 22% from behind, 14% of close-ups. A fuller
+benchmark, with live streams, candidate options and why recognition fails, is in
+[evaluation/REPORT.md](evaluation/REPORT.md).
 
 ## Recognising people
 

@@ -1,0 +1,168 @@
+{
+ "view": {
+  "ba": {
+   "clips": 120,
+   "usable": 0.10833333333333334,
+   "pose_coverage": 0.7191666666666667,
+   "hand_coverage": 0.1094
+  },
+  "fr": {
+   "clips": 1108,
+   "usable": 0.351985559566787,
+   "pose_coverage": 0.9045794223826716,
+   "hand_coverage": 0.3393465703971119
+  },
+  "le": {
+   "clips": 152,
+   "usable": 0.2631578947368421,
+   "pose_coverage": 0.7896973684210526,
+   "hand_coverage": 0.22473684210526318
+  },
+  "ri": {
+   "clips": 234,
+   "usable": 0.3034188034188034,
+   "pose_coverage": 0.804645299145299,
+   "hand_coverage": 0.31793162393162394
+  }
+ },
+ "body": {
+  "f": {
+   "clips": 143,
+   "usable": 0.4195804195804196,
+   "pose_coverage": 0.8386013986013985,
+   "hand_coverage": 0.1697132867132867
+  },
+  "h": {
+   "clips": 637,
+   "usable": 0.14285714285714285,
+   "pose_coverage": 0.8961789638932496,
+   "hand_coverage": 0.22769544740973308
+  },
+  "u": {
+   "clips": 834,
+   "usable": 0.4352517985611511,
+   "pose_coverage": 0.8466534772182254,
+   "hand_coverage": 0.39372781774580334
+  }
+ },
+ "camera": {
+  "cm": {
+   "clips": 559,
+   "usable": 0.33094812164579607,
+   "pose_coverage": 0.8444973166368516,
+   "hand_coverage": 0.29771735241502684
+  },
+  "nm": {
+   "clips": 1055,
+   "usable": 0.3118483412322275,
+   "pose_coverage": 0.8766075829383887,
+   "hand_coverage": 0.3139867298578199
+  }
+ },
+ "quality_tag": {
+  "bad": {
+   "clips": 112,
+   "usable": 0.1875,
+   "pose_coverage": 0.777169642857143,
+   "hand_coverage": 0.16336607142857143
+  },
+  "goo": {
+   "clips": 630,
+   "usable": 0.2984126984126984,
+   "pose_coverage": 0.8849793650793651,
+   "hand_coverage": 0.3888920634920635
+  },
+  "med": {
+   "clips": 872,
+   "usable": 0.34977064220183485,
+   "pose_coverage": 0.8627465596330276,
+   "hand_coverage": 0.2687855504587156
+  }
+ },
+ "label": {
+  "brush_hair": {
+   "clips": 103,
+   "usable": 0.3883495145631068,
+   "pose_coverage": 0.7703495145631067,
+   "hand_coverage": 0.3744757281553398
+  },
+  "chew": {
+   "clips": 109,
+   "usable": 0.1559633027522936,
+   "pose_coverage": 0.9865412844036697,
+   "hand_coverage": 0.12444036697247708
+  },
+  "clap": {
+   "clips": 130,
+   "usable": 0.5307692307692308,
+   "pose_coverage": 0.9042307692307693,
+   "hand_coverage": 0.45855384615384615
+  },
+  "drink": {
+   "clips": 164,
+   "usable": 0.2804878048780488,
+   "pose_coverage": 0.8170975609756099,
+   "hand_coverage": 0.40118292682926826
+  },
+  "eat": {
+   "clips": 108,
+   "usable": 0.3055555555555556,
+   "pose_coverage": 0.8235555555555555,
+   "hand_coverage": 0.40111111111111114
+  },
+  "laugh": {
+   "clips": 128,
+   "usable": 0.1796875,
+   "pose_coverage": 0.95378125,
+   "hand_coverage": 0.2768828125
+  },
+  "pour": {
+   "clips": 106,
+   "usable": 0.7641509433962265,
+   "pose_coverage": 0.9281415094339622,
+   "hand_coverage": 0.6600849056603775
+  },
+  "punch": {
+   "clips": 126,
+   "usable": 0.2619047619047619,
+   "pose_coverage": 0.7653412698412698,
+   "hand_coverage": 0.09674603174603177
+  },
+  "shoot_gun": {
+   "clips": 103,
+   "usable": 0.42718446601941745,
+   "pose_coverage": 0.7658737864077667,
+   "hand_coverage": 0.2945145631067961
+  },
+  "smile": {
+   "clips": 102,
+   "usable": 0.06862745098039216,
+   "pose_coverage": 0.9819803921568628,
+   "hand_coverage": 0.08840196078431373
+  },
+  "smoke": {
+   "clips": 109,
+   "usable": 0.3394495412844037,
+   "pose_coverage": 0.9345688073394495,
+   "hand_coverage": 0.47167889908256877
+  },
+  "talk": {
+   "clips": 120,
+   "usable": 0.2,
+   "pose_coverage": 0.8699749999999999,
+   "hand_coverage": 0.2105
+  },
+  "throw": {
+   "clips": 102,
+   "usable": 0.17647058823529413,
+   "pose_coverage": 0.7528137254901961,
+   "hand_coverage": 0.03931372549019608
+  },
+  "wave": {
+   "clips": 104,
+   "usable": 0.40384615384615385,
+   "pose_coverage": 0.870375,
+   "hand_coverage": 0.37676923076923075
+  }
+ }
+}

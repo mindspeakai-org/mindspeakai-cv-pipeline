@@ -63,4 +63,14 @@ Every result is reported, including any that are worse than the baseline.
 
 ## Changes after this was written
 
-None yet.
+2026-12-18, after the DEV results were seen:
+
+- **ST-GCN++ join.** 39 clips in which both shoulders are never seen at once stopped the ST-GCN++
+  runs ("Windows don't line up"). They now give no windows, as they already did for every other
+  method; a window the product keeps without an embedding is now an error rather than zeros. The
+  other candidates' results are unaffected and were not rerun.
+- **Comparisons added, which choose nothing.** The reference project's few-shot matcher on the same
+  folds and ST-GCN++ embeddings (`t1_matcher.py`), the same matcher on the product's own features,
+  and a learning curve of the baseline (`--train-limit 10` and `20`). Because they were added after
+  DEV was seen, none of them is part of the final test below. Any that is pursued needs its own
+  written candidate entry before TEST is used.

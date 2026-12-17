@@ -1,0 +1,33 @@
+{
+ "machine": {
+  "processor": "x86_64",
+  "python": "3.12.13 (main, Jun 11 2026, 04:03:26) [Clang 22.1.3 ]"
+ },
+ "training": {
+  "clips": 262,
+  "seconds": 36.38
+ },
+ "model_bytes_on_disk": 5199161,
+ "describe_window_ms": {
+  "median": 6.265,
+  "p95": 19.211,
+  "count": 576
+ },
+ "classify_window_ms": {
+  "median": 25.333,
+  "p95": 51.364,
+  "count": 535
+ },
+ "live_add_per_frame_ms": {
+  "median": 0.002,
+  "p95": 34.219,
+  "count": 14818
+ },
+ "live_stream": {
+  "seconds_of_video": 493.9,
+  "frames": 14818,
+  "frames_per_second_processed": 245.1,
+  "cpu_share_of_one_core": 0.96
+ },
+ "peak_memory_mb": 255
+}

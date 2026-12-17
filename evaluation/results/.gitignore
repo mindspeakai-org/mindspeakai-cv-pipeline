@@ -1,0 +1,6 @@
+# Per-clip outputs are large and name every clip; REPORT.md summarises them and says how to
+# make them again. Only the small summaries are kept.
+*
+!.gitignore
+!coverage.json
+!cost.json
