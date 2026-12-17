@@ -1,6 +1,6 @@
 # Activity recognition benchmark: development results
 
-18 December 2026. DEV only: the frozen TEST split and the Charades videos have **not** been used
+18 December 2026. Recognition scores use DEV only. TEST and Charades remain reserved for final scoring
 (see [Remaining experiments](#15-remaining-experiments)). Every number here comes from the files and
 commands under [Reproduction](#14-reproduction). Intervals are 95% bootstrap intervals that
 resample whole source videos.
@@ -10,20 +10,21 @@ resample whole source videos.
 - **The product recognises few activities on public video.** On usable DEV clips of strangers it
   names 6.1% of activity clips correctly [1.7, 11.5], with macro F1 0.095 [0.024, 0.172], while
   keeping false alarms low: 4.1% of background and 5.6% of unknown clips. In joined streams it
-  finds 17% of activities and raises 162 false alarms an hour of other movement.
-- **No candidate option makes a clear difference.** Every difference from the baseline in macro F1
-  and recall has an interval that includes zero. Applied mechanically, the protocol's rule puts
+  finds 62 of 356 activities and raises 161.5 false alarms per hour of other movement.
+- **Keep the baseline.** On usable clips as recorded, the prespecified options show no clear
+  macro F1 or recall gain. Mirrored clips benefit from augmentation (+0.031 macro F1,
+  95% interval [0.003, 0.070]). The protocol's rule puts
   one option forward, `handed=augment`. It clears the 0.01 margin by 0.003, loses 9.6 points of
   closed-set accuracy on clips as recorded [3.0, 17.2] and 0.042 macro F1 at 8 frames a second.
-  **Keep the baseline in the product.** The final test decides on `handed=augment`.
-- **The limit is the movement description, not the calibration options.** Without any rejection
+  The final test decides on `handed=augment`.
+- **The movement representation deserves investigation.** Without any rejection
   the classifier names only 36% of activity clips right. Rejection discards 34 of those 41 right
   answers, because activity and background scores barely separate (AUROC 0.63). Eating is almost
   never recognised (1 of 25).
 - **A pretrained skeleton embedding read as a whole clip does better.** The reference project's
   nearest-demonstration matcher on ST-GCN++ embeddings, calibrated its own way, gets 47% closed-set
   (+11.4 [1.6, 21.4]) and 13.2% recall (+7.0 [0.9, 14.1]) at similar false alarms. The same matcher
-  on the product's own features does worse than the baseline, so the embedding is what helps. Its
+  on the product's own features does worse than the baseline. The pretrained model's
   weights are non-commercial (NTU RGB+D), so it is a direction, not a drop-in.
 - **Landmarks fail on most public clips.** Only 32% of DEV activity clips pass the quality check.
   The failing clips are where background false alarms come from: 35% of unusable background clips
@@ -55,13 +56,18 @@ changes one thing.
 - **Clip measures** (`benchmark.py`): per-class precision, recall and F1, and macro F1 over the 4
   activities. Background and unknown clips count as negatives. Also closed-set accuracy (the most
   voted label with no rejection), background and unknown false-alarm rates, and AUROC. Reported
-  for usable clips (the protocol's measure) and for all clips.
+  for usable clips (the protocol's measure) and for all clips. Pooled recall counts correct
+  activity predictions over all target examples. Macro metrics weight each target class equally.
+  Closed-set accuracy uses target clips with windows. AUROC ranks clips with windows by activity
+  score against background and by activity score times familiarity against unknowns.
 - **Conditions**: as recorded; mirrored (left-handed); 8 frames a second.
 - **Joined streams** (`streams.py`): held-out clips, usable or not, played back to back through the
   product's `LiveRecognizer`, in streams of about 5 minutes. Measures: activities found, false
   alarms per hour of other movement, wrong activity, latency, and pieces per found activity. Cuts
-  between clips are harsher than real life, so these test the live decision rules, not household
-  footage.
+  between clips make these a stress test. Each segment includes its final frame and ends at the
+  next frame boundary. A matching announcement can start up to one second late. Each announcement
+  counts once, even if it spans several labels. The false-alarm denominator includes only time
+  outside the target activities.
 - **Selection** follows `PROTOCOL.md`, written before any DEV result, and is computed by
   `report.py select`. Guards: no more than 2 points more background or unknown false alarms, and no
   more than 20% more stream false alarms. A candidate needs to win by more than 0.01 macro F1.
@@ -120,13 +126,14 @@ videos. Accuracy counts every clip, so it is mostly negatives correctly rejected
 |---|---|---|
 | Accuracy | 70.1% | 60.4% |
 | Macro precision | 25.8% | 17.6% |
-| Macro recall | 6.1% [1.7, 11.5] | 7.0% |
+| Pooled activity recall | 6.1% [1.7, 11.5] | 7.0% |
+| Macro recall | 6.0% | 7.5% |
 | Macro F1 | 0.095 [0.024, 0.172] | 0.077 |
 | Closed-set accuracy | 36.0% [27.4, 45.8] | 36.4% |
 | Activity clips rejected | 88% | 88% |
 | Background false alarms | 4.1% (6/148) | 26.8% (144/538) |
 | Unknown false alarms | 5.6% (8/143) | 4.6% (16/347) |
-| AUROC activity vs background / unknown | 0.634 / 0.610 | 0.398 / 0.391 |
+| AUROC activity vs background / unknown | 0.634 / 0.610 | 0.398 / 0.642 |
 
 | Activity | Clips | Precision | Recall | F1 |
 |---|---|---|---|---|
@@ -153,17 +160,17 @@ and mirrored, as the protocol says). From `report.py select`, with repeated base
 
 | Area | Option | Score | vs baseline | Background alarms | Unknown alarms | Stream alarms / h | Guards | Outcome |
 |---|---|---|---|---|---|---|---|---|
-| calibration | baseline | 0.095 | – | 4.1% | 5.6% | 161.8 | – | – |
-| calibration | cutoffs=extended | 0.095 | +0.000 | 4.1% | 5.6% | 161.8 | pass | |
-| calibration | cutoffs=per_class | 0.072 | -0.023 | 5.4% | 7.7% | 118.5 | fail: unknown | |
-| calibration | novelty=class | 0.095 | +0.000 | 4.1% | 5.6% | 161.8 | pass | |
-| calibration | aggregate=mean | 0.094 | -0.001 | 4.1% | 5.6% | 161.8 | pass | |
+| calibration | baseline | 0.095 | – | 4.1% | 5.6% | 161.5 | – | – |
+| calibration | cutoffs=extended | 0.095 | +0.000 | 4.1% | 5.6% | 161.5 | pass | |
+| calibration | cutoffs=per_class | 0.072 | -0.023 | 5.4% | 7.7% | 120.6 | fail: unknown | |
+| calibration | novelty=class | 0.095 | +0.000 | 4.1% | 5.6% | 161.5 | pass | |
+| calibration | aggregate=mean | 0.094 | -0.001 | 4.1% | 5.6% | 161.5 | pass | |
 | calibration | | | | | | | | cutoffs=extended: within 0.01 of the baseline, not joining |
-| handedness | baseline | 0.078 | – | 4.1% | 5.6% | 161.8 | – | – |
-| handedness | handed=canonical | 0.059 | -0.019 | 4.1% | 2.1% | 136.5 | pass | |
-| handedness | handed=augment | 0.091 | +0.013 | 3.4% | 5.6% | 160.8 | pass | **joins the combination** |
-| angles | angles | 0.119 | +0.024 | 6.1% | 4.2% | 150.2 | fail: background | |
-| temporal | temporal | 0.125 | +0.030 | 6.1% | 6.3% | 169.2 | fail: background | |
+| handedness | baseline | 0.078 | – | 4.1% | 5.6% | 161.5 | – | – |
+| handedness | handed=canonical | 0.059 | -0.019 | 4.1% | 2.1% | 136.3 | pass | |
+| handedness | handed=augment | 0.091 | +0.013 | 3.4% | 5.6% | 162.5 | pass | **joins the combination** |
+| angles | angles | 0.119 | +0.024 | 6.1% | 4.2% | 153.1 | fail: background | |
+| temporal | temporal | 0.125 | +0.030 | 6.1% | 6.3% | 170.9 | fail: background | |
 | pretrained | stgcn | 0.123 | +0.028 | 4.7% | 7.7% | clips only | fail: unknown | comparison only |
 | pretrained | stgcn_and_motion | 0.075 | -0.020 | 2.7% | 4.9% | clips only | pass | comparison only |
 
@@ -200,28 +207,29 @@ Differences from the baseline with intervals (usable clips, as recorded unless s
 
 ## 8. Continuous-stream results
 
-DEV joined streams: 1.40 hours of other movement and 356 activity segments, every clip used, usable
-or not. Generated by `report.py streams`.
+The DEV replay covers all 1,241 clips and lasts 1.410 hours, including 356 target activity
+segments and 0.954 hours of other movement. The baseline raised 154 false alarms. The rates below
+use the unrounded duration of other movement. Intervals come from `report.py streams`.
 
 | Option | Activities found | False alarms / hour | Wrong activity | Median latency | Pieces per found | Decision |
 |---|---|---|---|---|---|---|
-| baseline | 17.1% [12.3, 23.3] (61/356) | 161.8 [130.6, 193.6] | 53 | 2.97 s | 1.10 | 44 ms |
-| cutoffs=extended | 17.1% (61/356) | 161.8 | 53 | 2.97 s | 1.10 | 37 ms |
-| cutoffs=per_class | 15.4% (55/356) | 118.5 [89.2, 147.4] | 46 | 2.67 s | 1.15 | 58 ms |
-| novelty=class | 17.1% (61/356) | 161.8 | 52 | 2.97 s | 1.10 | 58 ms |
-| aggregate=mean | 17.1% (61/356) | 161.8 | 53 | 2.97 s | 1.10 | 57 ms |
-| handed=canonical | 13.8% (49/356) | 136.5 | 43 | 2.93 s | 1.14 | 58 ms |
-| handed=augment | 17.4% (62/356) | 160.8 | 59 | 2.88 s | 1.13 | 59 ms |
-| angles | 19.1% (68/356) | 150.2 | 54 | 2.93 s | 1.18 | 62 ms |
-| temporal | 17.1% (61/356) | 169.2 | 60 | 2.97 s | 1.11 | 59 ms |
+| baseline | 17.4% [12.5, 23.6] (62/356) | 161.5 [130.2, 192.8] | 53 | 3.03 s | 1.11 | 48 ms |
+| cutoffs=extended | 17.4% (62/356) | 161.5 | 53 | 3.03 s | 1.11 | 25 ms |
+| cutoffs=per_class | 15.7% [11.0, 21.1] (56/356) | 120.6 [93.4, 148.5] | 46 | 2.67 s | 1.12 | 48 ms |
+| novelty=class | 17.4% (62/356) | 161.5 | 52 | 3.03 s | 1.11 | 24 ms |
+| aggregate=mean | 17.4% (62/356) | 161.5 | 53 | 3.03 s | 1.11 | 25 ms |
+| handed=canonical | 13.5% (48/356) | 136.3 | 45 | 2.97 s | 1.15 | 48 ms |
+| handed=augment | 17.1% (61/356) | 162.5 | 59 | 2.87 s | 1.13 | 47 ms |
+| angles | 19.4% (69/356) | 153.1 | 54 | 2.93 s | 1.17 | 49 ms |
+| temporal | 17.4% (62/356) | 170.9 | 59 | 3.03 s | 1.10 | 48 ms |
 
-295 activity segments were missed by the baseline (83%). Decision times were measured with other
-runs in parallel; section 10 has them on an idle machine. `aggregate=mean` only changes how a whole
+The baseline missed 294 activity segments (83%). Decision times were measured with other
+runs in parallel. Section 10 has timings on an idle machine. `aggregate=mean` only changes how a whole
 clip is decided, so its stream is the baseline's.
 
-The false-alarm rate is high because "other movement" here is HMDB51's chewing, talking, laughing,
-waving and clapping. These are gestures close to the face, often on clips that fail the quality
-check, joined with hard cuts. It is not a rate for a quiet home; Charades will measure that.
+Other movement includes HMDB51's chewing, talking, laughing, waving and clapping, often with
+hands close to the face or poor visibility. Hard cuts also make this a difficult setting.
+The reserved Charades evaluation will measure performance on continuous home recordings.
 
 ## 9. Comparison with t1 on identical footage
 
@@ -273,13 +281,13 @@ view clip with a person in every frame:
 | Describe one 2 s window | 6.3 ms median, 19.2 ms 95th percentile |
 | Classify one window | 25.3 ms median, 51.4 ms 95th percentile |
 | LiveRecognizer from landmarks to answer | 245 frames a second, 96% of one core |
-| Live decision every 0.5 s | 34 ms 95th percentile (other frames 0.002 ms) |
+| Live update per frame, decisions spaced at least 0.25 s apart | 34 ms 95th percentile, 0.002 ms median |
 | Activity model on disk (device bundle) | 5.2 MB |
 | Training on all usable DEV clips (262) | 36 s |
 | Peak memory, activity recognition alone | 255 MB |
 
-Activity recognition costs about 30 ms every half second. Finding landmarks is nearly all of the
-cost, as the README says for the Apple M4 (28 ms a frame).
+The median times for describing and classifying a window sum to about 32 ms. Landmark extraction
+accounts for much of the full device cost.
 
 ## 11. Failure analysis
 
@@ -332,8 +340,7 @@ What each failure mode costs:
 
 - DEV only; TEST and Charades are unused. The DEV numbers chose the candidates and are optimistic
   for them.
-- Small samples: 25–31 usable clips per activity. Single-option differences of 0.02–0.03 macro F1
-  are within noise.
+- Small samples of 25–31 usable clips per activity limit the precision of the comparisons.
 - Joined streams have artificial cuts and gesture-heavy "other" movement. Stream false alarms per
   hour are not a household rate.
 - The t1 comparison is t1's decision rule on MindSpeak's windows and landmarks (MediaPipe reduced to
@@ -349,9 +356,10 @@ What each failure mode costs:
    pick, `handed=augment`, wins by 0.003 while losing closed-set accuracy and frame-rate
    robustness. Its fate belongs to the final test, which the protocol defines.
 2. **Before using TEST, decide whether a whole-clip, pretrained-embedding candidate should be
-   tested.** TEST can be used once. The calibrated t1 matcher is the only approach with a gain whose
-   interval clears zero (recall and closed-set). If it is wanted, write it into `PROTOCOL.md` as a
-   comparison first, then run the final test once for everything.
+   tested.** TEST can be used once. The exploratory calibrated t1 matcher improves recall and
+   closed-set accuracy on DEV. Its macro F1 interval includes zero. If wanted, add it as a
+   prespecified comparison in `PROTOCOL.md` before the final run. Keep it labelled as an exploratory
+   follow-up to the original protocol.
 3. **Next engineering effort: the movement representation.** Look for a pretrained skeleton encoder
    with a commercial licence, or train one, and read a whole movement rather than voting windows.
    Calibration and handedness tweaks are not worth more effort until activities separate better.
@@ -365,23 +373,34 @@ What each failure mode costs:
 
 Needs [uv](https://docs.astral.sh/uv/), ffmpeg, and about 1 GB of disk for HMDB51's 14 classes. CPU
 only. On some Linux systems without a GPU driver, MediaPipe needs `libGLESv2` on `LD_LIBRARY_PATH`
-to extract landmarks.
+to extract landmarks. Run from the pipeline root with Python 3.12 and the versions pinned in
+`uv.lock`. Use a clean results directory for each comparison. The commands below assume the
+relative directories `VIDEOS`, `CACHE` and `BUNDLE`. Replace `VIDEO_WITH_A_PERSON` with a local clip.
+Each cache entry contains `quality.json` and `landmarks.npz` under `CACHE/<class>/<clip>/`.
+
+For the optional comparison set `PYTHON_WITH_TORCH` to the Python executable with CPU PyTorch
+(tested with 2.14.1), `T1_SRC` to the Home Tower `src` directory containing `home_tower/stgcn.py`,
+and `CHECKPOINT` to the non-commercial NTU60 2D ST-GCN++ checkpoint
+(SHA-256 `86e1e77a7b27dd53c6ccc1600a4cc3c321ec8e04d17f25a41fbbb7896026945a`).
+Rerun the embedding command to regenerate invalid `stgcn.npz` entries. Legacy caches with
+matching spans lack checkpoint metadata. Use a fresh cache when changing weights or input data.
 
 ```sh
-uv sync
+uv sync --frozen
 # HMDB51 (CC BY 4.0): put the videos of the 14 classes in hmdb.py as VIDEOS/<class>/*.avi
 uv run python evaluation/extract_dataset.py VIDEOS CACHE --workers 3
 
 # Clips, three conditions, every candidate (about 10 minutes a method on the laptop above)
-uv run python evaluation/benchmark.py CACHE --part dev --conditions full,mirror,fps8 \
-  --methods baseline,cutoffs=extended,cutoffs=per_class,novelty=class,aggregate=mean,handed=canonical,handed=augment,angles,temporal
-# Joined streams (about 25 minutes a method; run methods in parallel)
-uv run python evaluation/streams.py CACHE --part dev --methods baseline
+methods=baseline,cutoffs=extended,cutoffs=per_class,novelty=class,aggregate=mean,handed=canonical,handed=augment,angles,temporal
+uv run python evaluation/benchmark.py CACHE --part dev --conditions full,mirror,fps8 --methods "$methods"
+# Joined streams as recorded (about 25 minutes per method on the original machine)
+uv run python evaluation/streams.py CACHE --part dev --methods "$methods"
 # Learning curve
 uv run python evaluation/benchmark.py CACHE --part dev --methods baseline --train-limit 10
+uv run python evaluation/benchmark.py CACHE --part dev --methods baseline --train-limit 20
 
 # Optional, comparison only: ST-GCN++ needs PyTorch, t1's port and the NTU60 2D checkpoint
-PYTHON_WITH_TORCH evaluation/stgcn_embed.py CACHE --t1 T1_SRC --weights CHECKPOINT
+"$PYTHON_WITH_TORCH" evaluation/stgcn_embed.py CACHE --t1 "$T1_SRC" --weights "$CHECKPOINT"
 uv run python evaluation/benchmark.py CACHE --part dev --methods stgcn,stgcn_and_motion
 uv run python evaluation/t1_matcher.py CACHE --part dev
 uv run python evaluation/t1_matcher.py CACHE --part dev --features motion
@@ -392,13 +411,16 @@ uv run cvdevice benchmark BUNDLE VIDEO_WITH_A_PERSON
 
 # Tables
 uv run python evaluation/report.py select evaluation/results/*dev-*.json
-uv run python evaluation/report.py clips evaluation/results/dev-baseline.json evaluation/results/dev-angles.json
+uv run python evaluation/report.py clips evaluation/results/dev-*.json
+uv run python evaluation/report.py clips evaluation/results/dev-baseline.json --subset all
+uv run python evaluation/report.py clips evaluation/results/dev-baseline.json evaluation/results/dev-handed=augment.json --condition mirror
+uv run python evaluation/report.py clips evaluation/results/dev-baseline.json evaluation/results/dev-handed=augment.json --condition fps8
 uv run python evaluation/report.py streams evaluation/results/streams-dev-*.json
 uv run python evaluation/report.py failures evaluation/results/dev-baseline.json
 uv run python evaluation/report.py confusion evaluation/results/dev-baseline.json
 ```
 
-Everything is deterministic: fixed seeds for folds, stream order and bootstraps. Rerunning
+Folds, stream order and bootstraps use fixed seeds. Timing varies with load. Rerunning
 `t1_matcher.py` gave identical results. Per-clip outputs stay in `evaluation/results/`, which keeps
 only `coverage.json` and `cost.json` in git.
 
