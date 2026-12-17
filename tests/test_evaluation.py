@@ -1,6 +1,7 @@
 """The evaluation harness must measure the product, and its candidates must change only what
 they say they change."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -13,7 +14,9 @@ import benchmark  # noqa: E402
 import conditions  # noqa: E402
 import configured  # noqa: E402
 import hmdb  # noqa: E402
+import report  # noqa: E402
 import stgcn_embed  # noqa: E402
+import t1_matcher  # noqa: E402
 from configured import Config  # noqa: E402
 from movement import person  # noqa: E402
 
@@ -161,3 +164,62 @@ def test_a_kept_window_without_an_embedding_is_an_error(tmp_path):
     cached = cached_clip(tmp_path / "gap", clip, ok)
     with pytest.raises(ValueError, match="didn't embed"):
         benchmark.method("stgcn").features(cached, "full")
+
+
+# The selection rule decides what may reach the product, so it is tested on made-up results.
+
+
+def summary(f1: float, background: int) -> dict:
+    alarms = {"background_false_alarms": [background, 100], "unknown_false_alarms": [5, 100]}
+    return {"usable": {"macro_f1": f1, **alarms}}
+
+
+def result_files(folder: Path, scores: dict, streams: dict) -> tuple[list[Path], list[Path]]:
+    """benchmark.py and streams.py results, with only what the selection reads."""
+    clips, joined = [], []
+    for method, (f1, background, mirror) in scores.items():
+        conditions = {
+            "full": {"summary": summary(f1, background)},
+            "mirror": {"summary": summary(mirror, background)},
+        }
+        found = {"method": method, "train_limit": None, "activities": hmdb.ACTIVITIES}
+        clips.append(folder / f"dev-{method}.json")
+        clips[-1].write_text(json.dumps({**found, "conditions": conditions}))
+    for method, per_hour in streams.items():
+        found = {"kind": "joined", "method": method, "condition": "full", "rules": None}
+        joined.append(folder / f"streams-dev-{method}-full.json")
+        joined[-1].write_text(json.dumps({**found, "summary": {"false_alarms_per_hour": per_hour}}))
+    return clips, joined
+
+
+def test_selection_follows_the_protocol(tmp_path):
+    clips, joined = result_files(
+        tmp_path,
+        {
+            "baseline": (0.10, 4, 0.06),
+            "angles": (0.20, 7, 0.06),  # better, but 3 points more background alarms
+            "temporal": (0.13, 5, 0.06),  # better and within the guards
+            "aggregate=mean": (0.105, 4, 0.06),  # within the margin
+            "handed=augment": (0.10, 4, 0.10),  # judged with mirrored clips too
+        },
+        {
+            "baseline": 100,
+            "angles": 100,
+            "temporal": 119,
+            "aggregate=mean": 90,
+            "handed=augment": 121,
+        },
+    )
+    table = report.selection(clips, joined)
+    assert "| angles | angles | 0.200 | +0.100 | 7.0% | 5.0% | 100.0 | fail: background |" in table
+    assert "temporal joins the combination" in table
+    assert "aggregate=mean: within 0.01 of the baseline" in table
+    assert "fail: stream" in table.split("handed=augment |")[1]
+    assert "not run" in table.split("| handed=canonical |")[1].split("\n")[0]
+    assert table.endswith("Combination: temporal")
+
+
+def test_matcher_needs_a_clear_nearest_action():
+    assert t1_matcher.read({"drink": 0.10, "eat": 0.20}, 0.138) == "drink"
+    assert t1_matcher.read({"drink": 0.10, "eat": 0.11}, 0.138) == benchmark.NONE  # no margin
+    assert t1_matcher.read({"drink": 0.15, "eat": 0.30}, 0.138) == benchmark.NONE  # too far

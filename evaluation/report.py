@@ -2,6 +2,8 @@
 
     uv run python evaluation/report.py clips evaluation/results/dev-*.json
     uv run python evaluation/report.py streams evaluation/results/streams-dev-*.json
+    uv run python evaluation/report.py select evaluation/results/*dev-*.json   # PROTOCOL.md's rule
+    uv run python evaluation/report.py failures evaluation/results/dev-baseline.json
 
 Intervals are 95% bootstrap intervals that resample whole source videos (clips from one source
 share a person and a scene, so resampling clips would understate the uncertainty). "vs baseline"
@@ -15,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from benchmark import NONE, summarise
+from hmdb import ACTIVITIES
 from streams import summarise as summarise_stream
 
 RESAMPLES = 2000
@@ -164,9 +167,172 @@ def streams_report(files: list[Path]) -> str:
     return "\n".join(lines)
 
 
+# The selection rule in PROTOCOL.md, applied mechanically to DEV results.
+AREAS = {
+    "calibration": ["cutoffs=extended", "cutoffs=per_class", "novelty=class", "aggregate=mean"],
+    "handedness": ["handed=canonical", "handed=augment"],
+    "angles": ["angles"],
+    "temporal": ["temporal"],
+    "pretrained (comparison only)": ["stgcn", "stgcn_and_motion"],
+}
+GUARD_POINTS = 0.02  # background or unknown false-alarm rate above the baseline's
+GUARD_STREAM = 1.2  # joined-stream false alarms per hour, as a multiple of the baseline's
+MARGIN = 0.01  # macro F1: to beat the baseline, or to count as tied with another option
+
+
+def _usable_summary(result: dict, condition: str) -> dict | None:
+    found = result["conditions"].get(condition)
+    return found and found["summary"]["usable"]
+
+
+def _rate(pair: list[int]) -> float:
+    return pair[0] / pair[1] if pair[1] else 0.0
+
+
+def selection(clip_files: list[Path], stream_files: list[Path]) -> str:
+    found = [json.loads(f.read_text()) for f in clip_files]
+    # Only runs trained the protocol's way: every activity, no limit on training clips.
+    clips = {
+        r["method"]: r for r in found if not r["train_limit"] and r["activities"] == ACTIVITIES
+    }
+    streams = {}
+    for f in stream_files:
+        r = json.loads(f.read_text())
+        if r["kind"] == "joined" and r["condition"] == "full" and not r.get("rules"):
+            streams[r["method"]] = r["summary"]["false_alarms_per_hour"]
+
+    def score(method: str, area: str) -> float | None:
+        conditions = ["full", "mirror"] if area == "handedness" else ["full"]
+        found = [_usable_summary(clips[method], c) for c in conditions] if method in clips else []
+        return float(np.mean([s["macro_f1"] for s in found])) if all(found) and found else None
+
+    lines = [
+        "| Area | Option | DEV score | vs baseline | Background alarms | Unknown alarms "
+        "| Stream alarms / h | Guards | Outcome |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    base = _usable_summary(clips["baseline"], "full")
+    joining = []
+    for area, options in AREAS.items():
+        base_score = score("baseline", area)
+        lines.append(
+            f"| {area} | baseline | {base_score:.3f} | – "
+            f"| {100 * _rate(base['background_false_alarms']):.1f}% "
+            f"| {100 * _rate(base['unknown_false_alarms']):.1f}% "
+            f"| {streams.get('baseline', float('nan')):.1f} | – | – |"
+        )
+        passing = []
+        for option in options:
+            found = score(option, area)
+            if found is None:
+                lines.append(f"| {area} | {option} | not run | | | | | | |")
+                continue
+            s = _usable_summary(clips[option], "full")
+            failed = []
+            for kind in ("background", "unknown"):
+                key = f"{kind}_false_alarms"
+                if _rate(s[key]) - _rate(base[key]) > GUARD_POINTS + 1e-9:
+                    failed.append(kind)
+            stream = streams.get(option)
+            if option.startswith("stgcn"):
+                stream_text = "n/a (clips only)"
+            elif stream is None or "baseline" not in streams:
+                stream_text, failed = "not run", [*failed, "stream not measured"]
+            else:
+                stream_text = f"{stream:.1f}"
+                if stream > GUARD_STREAM * streams["baseline"] + 1e-9:
+                    failed.append("stream")
+            if not failed:
+                passing.append((option, found))
+            lines.append(
+                f"| {area} | {option} | {found:.3f} | {found - base_score:+.3f} "
+                f"| {100 * _rate(s['background_false_alarms']):.1f}% "
+                f"| {100 * _rate(s['unknown_false_alarms']):.1f}% | {stream_text} "
+                f"| {'pass' if not failed else 'fail: ' + ', '.join(failed)} | |"
+            )
+        if not passing:
+            lines.append(f"| {area} | | | | | | | | no option passes the guards |")
+            continue
+        best = max(f for _, f in passing)
+        tied = [(o, f) for o, f in passing if best - f <= MARGIN + 1e-9]
+        simplest = min(o.count("+") for o, _ in tied)
+        simple = [(o, f) for o, f in tied if o.count("+") == simplest]
+        option, found = max(simple, key=lambda x: x[1])
+        if area.startswith("pretrained"):
+            verdict = f"{option}: comparison only"
+        elif found - base_score > MARGIN + 1e-9:
+            verdict = f"{option} joins the combination"
+            joining.append(option)
+        else:
+            verdict = f"{option}: within {MARGIN} of the baseline, not joining"
+        lines.append(f"| {area} | | | | | | | | {verdict} |")
+    lines.append(f"\nCombination: {'+'.join(joining) if joining else 'none (keep the baseline)'}")
+    return "\n".join(lines)
+
+
+def failures(file: Path, subset: str) -> str:
+    """Where activity clips are lost, as recorded: one table per way of grouping them."""
+    result = json.loads(file.read_text())
+    activities = result["activities"]
+    records = [
+        r
+        for r in result["conditions"]["full"]["outcomes"]
+        if r["role"] == "activity" and (subset == "all" or r["usable"])
+    ]
+    stages = ["no_windows", "rejected_but_right", "rejected_and_wrong", "wrong_activity", "correct"]
+
+    def stage(r: dict) -> str:
+        if not r["windows"]:
+            return "no_windows"
+        if r["said"] == r["label"]:
+            return "correct"
+        if r["said"] != NONE:
+            return "wrong_activity"
+        return "rejected_but_right" if r["closed"] == r["label"] else "rejected_and_wrong"
+
+    lines = []
+    for key in ("label", "view", "body", "hand", "usable"):
+        lines.append(
+            f"| {key} | clips | closed-set right | "
+            + " | ".join(stages)
+            + " |\n"
+            + "|---" * (len(stages) + 3)
+            + "|"
+        )
+        for value in sorted({str(r[key]) for r in records}):
+            own = [r for r in records if str(r[key]) == value]
+            seen = [r for r in own if r["windows"]]
+            right = sum(r["closed"] == r["label"] for r in seen) / len(seen) if seen else 0.0
+            counts = [sum(stage(r) == s for r in own) for s in stages]
+            lines.append(
+                f"| {value} | {len(own)} | {100 * right:.0f}% | "
+                + " | ".join(str(c) for c in counts)
+                + " |"
+            )
+        lines.append("")
+    called = {}
+    for r in records:
+        if r["windows"]:
+            said = r["closed"] if r["closed"] in activities else "background"
+            called.setdefault(r["label"], {}).setdefault(said, 0)
+            called[r["label"]][said] += 1
+    columns = [*activities, "background"]
+    lines.append(
+        "| Actual \\ closed-set | "
+        + " | ".join(columns)
+        + " |\n"
+        + "|---" * (len(columns) + 1)
+        + "|"
+    )
+    for label in activities:
+        row = called.get(label, {})
+        lines.append(f"| {label} | " + " | ".join(str(row.get(c, 0)) for c in columns) + " |")
+    return "\n".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("kind", choices=["clips", "streams", "confusion"])
+    parser.add_argument("kind", choices=["clips", "streams", "confusion", "select", "failures"])
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--subset", default="usable", choices=["usable", "all"])
     parser.add_argument("--condition", default="full")
@@ -175,6 +341,11 @@ def main() -> None:
         print(clips_report(args.files, args.subset, args.condition))
     elif args.kind == "confusion":
         print(confusion(args.files[0], args.subset, args.condition))
+    elif args.kind == "select":
+        found = [f for f in args.files if not f.name.startswith("streams-")]
+        print(selection(found, [f for f in args.files if f.name.startswith("streams-")]))
+    elif args.kind == "failures":
+        print(failures(args.files[0], args.subset))
     else:
         print(streams_report(args.files))
 
