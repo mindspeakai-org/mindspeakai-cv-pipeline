@@ -10,6 +10,7 @@ _ZOO = (
     "https://media.githubusercontent.com/media/opencv/opencv_zoo/"
     "48b10fa505aeb51fbd127fc60a5c660040e823b7/models"
 )
+_YOLOX = "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0"
 
 # name -> (url, sha256). Versions are pinned so landmarks stay comparable across recordings.
 MODELS = {
@@ -29,6 +30,19 @@ MODELS = {
     "face_embedder": (
         f"{_ZOO}/face_recognition_sface/face_recognition_sface_2021dec.onnx",
         "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+    ),
+    # People, objects and pets, from the YOLOX authors' release, under Apache 2.0. See scene.py.
+    "yolox_nano": (
+        f"{_YOLOX}/yolox_nano.onnx",
+        "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+    ),
+    "yolox_tiny": (
+        f"{_YOLOX}/yolox_tiny.onnx",
+        "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+    ),
+    "yolox_s": (
+        f"{_YOLOX}/yolox_s.onnx",
+        "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
     ),
 }
 
