@@ -43,7 +43,8 @@ Use any short video of one person, with their head, shoulders and hands in view.
 `out/video.mp4` and `out/landmarks.npz`, and prints whether the take is usable and why.
 
 The first run downloads the pretrained models (about 55 MB) to `~/.cache/cvpipeline/models`
-(change with `CVPIPELINE_MODELS`). After that nothing leaves the machine.
+(change with `CVPIPELINE_MODELS`), and the first look around a room downloads the object detector
+(20 MB). Each download is checked against its SHA-256. After that nothing leaves the machine.
 
 Training needs recordings sorted by person and activity, which is what the dashboard is for. To do
 that, run the whole project from the main repository.
@@ -59,6 +60,7 @@ that, run the whole project from the main repository.
 | `activity.py`, `style.py`, `mimic.py` | What they are doing, whose style it is, and whether they are copying |
 | `faces.py`, `identity.py` | Whose face it is, and keeping track of them |
 | `live.py`, `session.py` | Turn a live camera into steady answers |
+| `scene.py` | Find people, household objects and pets in a frame, with no training |
 | `device.py`, `bundle.py` | Run on a device with no server |
 | `models.py` | Download and check the pretrained models |
 
@@ -173,6 +175,43 @@ person's own clip stands in for a *perfect* copy. Real copies are imperfect and 
 data, so expect somewhat worse. It misses copies on purpose: a wrong accusation is the worse
 mistake. To measure it properly, record people deliberately copying each other. Those clips are
 never trained on.
+
+## Seeing what is in the room
+
+`scene.py` finds every person, household object and pet in a frame, with one pretrained detector
+and no training or enrolled faces. It is the base that tracking, interactions and activities will
+build on, so each frame is analysed once and everything later reads the result.
+
+```python
+from cvpipeline.scene import Scene, SceneDetector
+
+scene = Scene(SceneDetector(), camera_id="kitchen")  # loads the model once
+seen = scene.observe(bgr_image, timestamp_ms)  # an Observation
+seen.people, seen.objects, seen.pets  # lists of Detection
+```
+
+The detector is [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX)-Tiny (Apache-2.0), trained
+on the 80 COCO classes, run by OpenCV. It reports 49 of them: people, cats and dogs, and 46
+household objects such as chairs, sofas, beds, TVs, laptops, phones, cups, bottles, cutlery and
+kitchen appliances. Outdoor classes such as cars, and birds, are dropped. So are people on a TV's
+screen, and an animal called both a cat and a dog is kept as the likelier one. `yolox_nano` is faster and less accurate,
+`yolox_s` slower and better at small objects; choose with `SceneDetector("yolox_s")`.
+
+A detection is a label, its COCO class number, a box `[x_min, y_min, x_max, y_max]` in pixels of
+the frame given (top-left origin) and a confidence from 0 to 1. Detections under 0.35 are dropped.
+A frame with nobody in it gives empty lists; a camera that is paused or gone gives a status message
+instead, so an empty room and a missing camera are never confused. Nobody is given an identity: the
+same person is a new detection in every frame.
+
+```sh
+cvdevice watch                          # camera 0, one line of JSON a frame
+cvdevice watch --video a.mp4 --rate 5   # a recording, timed by its own clock
+cvdevice benchmark-scene a.mp4          # load time, speed, CPU and memory on this machine
+```
+
+How well and how fast it works, and why it was chosen, is in the main repository's
+[PERCEPTION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/PERCEPTION.md).
+`evaluation/scene_coco.py` and `evaluation/scene_videos.py` repeat those measurements.
 
 ## Running on a device
 
