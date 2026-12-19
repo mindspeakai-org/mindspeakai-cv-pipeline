@@ -18,6 +18,7 @@ from cvpipeline.scene import (
     camera_status,
     decode,
     split,
+    weak_candidates,
 )
 
 SIZE = 416
@@ -37,8 +38,8 @@ def output(*boxes):
     return rows
 
 
-def found(*boxes, scale=1.0, frame=(SIZE, SIZE), minimum=0.35):
-    return decode(output(*boxes), CELLS, STRIDES, scale, frame, minimum)
+def found(*boxes, scale=1.0, frame=(SIZE, SIZE), minimum=0.35, weak=None):
+    return decode(output(*boxes), CELLS, STRIDES, scale, frame, minimum, weak)
 
 
 def test_empty_scene():
@@ -120,6 +121,47 @@ def test_weak_detections_are_left_out():
     assert len(found(("person", 100, 50, 200, 350, 0.5, 0.6), minimum=0.25)) == 1
 
 
+def test_weak_people_for_a_tracker_change_nothing_reported():
+    boxes = [
+        ("person", 20, 40, 120, 400, 0.9, 0.9),
+        ("person", 30, 50, 125, 390, 0.5, 0.5),  # 0.25, the first person again
+        ("person", 250, 60, 350, 410, 0.5, 0.4),  # 0.20, half hidden behind a sofa
+        ("person", 380, 60, 410, 120, 0.3, 0.3),  # 0.09, too weak even for a tracker
+        ("cup", 200, 200, 220, 230, 0.5, 0.4),  # 0.20: only people are kept weak
+        ("cup", 300, 300, 330, 330, 0.9, 0.9),
+    ]
+    strong = found(*boxes)
+    both = found(*boxes, weak=0.1)
+    assert [d for d in both if d.confidence >= 0.35] == strong
+    weak = weak_candidates(both, 0.35, split(strong)[1])
+    assert [d.bbox for d in weak] == [(250, 60, 350, 410)]  # the duplicate was merged away
+
+
+def test_a_weak_person_just_under_the_line_is_not_reported():
+    both = found(("person", 20, 40, 120, 400, 0.5913, 0.5913), weak=0.1)  # 0.34964
+    assert len(both) == 1 and both[0].confidence < 0.35
+    assert found(("person", 20, 40, 120, 400, 0.5913, 0.5913)) == []
+
+
+def test_weak_people_on_a_tv_screen_are_left_out():
+    boxes = [("tv", 100, 50, 400, 250, 0.9, 0.9), ("person", 150, 80, 220, 230, 0.5, 0.4)]
+    everything = found(*boxes, weak=0.1)
+    _, objects, _ = split([d for d in everything if d.confidence >= 0.35])
+    assert weak_candidates(everything, 0.35, objects) == []
+
+
+def test_scenes_hand_weak_people_to_trackers_only():
+    camera = Scene(
+        Fixed(("person", 10, 10, 50, 90, 0.9, 0.9), ("person", 80, 10, 120, 90, 0.5, 0.4)),
+        "hall",
+    )
+    seen = camera.observe(np.zeros((120, 160, 3), np.uint8), 0)
+    assert [p.bbox for p in seen.people] == [(10, 10, 50, 90)]
+    assert [p.bbox for p in seen.weak_people] == [(80, 10, 120, 90)]
+    assert "weak_people" not in seen.to_dict()
+    assert len(seen.to_dict()["people"]) == 1
+
+
 def test_boxes_are_in_frame_pixels_and_clipped():
     # A 640 x 480 frame is shrunk by 0.65 to fit 416 pixels.
     scale = SIZE / 640
@@ -148,13 +190,13 @@ def test_household_categories_are_supported():
 class Fixed:
     """Stands in for the detector, always finding the same things."""
 
-    model, input_size = "fixed", SIZE
+    model, input_size, min_confidence = "fixed", SIZE, 0.35
 
     def __init__(self, *boxes):
-        self.found = found(*boxes)
+        self.boxes = boxes
 
-    def detect(self, bgr):
-        return self.found
+    def detect(self, bgr, weak_people=None):
+        return found(*self.boxes, weak=weak_people)
 
 
 def test_observations_keep_their_frame_and_time():
