@@ -9,19 +9,23 @@ Conventions shared by everything that reads an Observation:
   is `frame_width` by `frame_height`. The origin is the top-left corner, x grows to the right and
   y downwards. Boxes are clipped to the frame and are never empty.
 - `confidence` is the detector's score from 0 to 1: how likely it is that the box holds that
-  class. Anything below the detector's `min_confidence` is left out.
+  class. Anything below the detector's `min_confidence` is left out. Weaker person boxes, down to
+  WEAK_PERSON, are kept apart in `weak_people` for a tracker, which uses them only to continue
+  people it already follows. They are never sent or counted.
 - `timestamp_ms` is when the frame was captured. From a camera that is milliseconds since the
   Unix epoch, by the capturing device's clock. From a recorded video it is the frame's position
   in the video, so results line up with the footage.
 - Empty lists mean the frame was analysed and nothing was found: an empty room. A paused or
   disconnected camera produces no observations at all, never empty ones. Instead a status
   message (see `camera_status`) says when it stopped and started again.
-- Nothing here keeps identities: a box in one frame is unrelated to any box in the next.
+- Nothing here keeps identities: a box in one frame is unrelated to any box in the next. The
+  `tracking` module follows people from frame to frame.
 """
 
+import math
 import time
 from collections import deque
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 import cv2
 import numpy as np
@@ -51,6 +55,7 @@ HOUSEHOLD = frozenset(LABELS[24:29] + LABELS[39:56] + LABELS[56:80])
 DETECTORS = {"yolox_nano": 416, "yolox_tiny": 416, "yolox_s": 640}
 DEFAULT_DETECTOR = "yolox_tiny"
 MIN_CONFIDENCE = 0.35
+WEAK_PERSON = 0.1  # person boxes from here up to MIN_CONFIDENCE may continue a track
 NMS_OVERLAP = 0.45  # boxes of one class overlapping more than this are the same thing
 SAME_ANIMAL = 0.85  # a cat and a dog overlapping this much are one animal, called both
 ON_SCREEN = 0.8  # share of a person's box inside a TV's that puts them on its screen
@@ -85,9 +90,12 @@ class Observation:
     pets: list[Detection]
     inference_ms: float  # finding everything in this frame, from image to boxes
     processing_fps: float | None  # frames analysed a second, lately; None until there are two
+    # Person boxes too weak to report, for a tracker only. Not part of the dictionary form.
+    weak_people: list[Detection] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         found = asdict(self)
+        found.pop("weak_people")
         metrics = {name: found.pop(name) for name in ("inference_ms", "processing_fps")}
         for group in ("people", "objects", "pets"):
             for detection in found[group]:
@@ -137,8 +145,12 @@ class SceneDetector:
         self.min_confidence = min_confidence
         self._cells, self._strides = _grid(size)
 
-    def detect(self, bgr: np.ndarray) -> list[Detection]:
-        """Everything found in a BGR image, strongest first."""
+    def detect(self, bgr: np.ndarray, weak_people: float | None = None) -> list[Detection]:
+        """Everything found in a BGR image, strongest first.
+
+        With `weak_people`, person boxes down to that score are included as well. Everything at
+        `min_confidence` or more is exactly what it would be without them.
+        """
         if not (
             isinstance(bgr, np.ndarray)
             and bgr.dtype == np.uint8
@@ -158,6 +170,7 @@ class SceneDetector:
             scale,
             (width, height),
             self.min_confidence,
+            weak_people,
         )
 
 
@@ -189,12 +202,23 @@ def decode(
     scale: float,
     frame: tuple[int, int],
     min_confidence: float,
+    weak_people: float | None = None,
 ) -> list[Detection]:
-    """Turn YOLOX's rows of [x, y, w, h, objectness, 80 class scores] into boxes in the frame."""
+    """Turn YOLOX's rows of [x, y, w, h, objectness, 80 class scores] into boxes in the frame.
+
+    Person boxes down to `weak_people` are kept too, if it is given. Overlapping boxes are thinned
+    strongest first, so a weak box never removes a stronger one: the boxes at `min_confidence` or
+    more are the same either way.
+    """
     scores = output[:, 4:5] * output[:, 5:]
     class_ids = scores.argmax(axis=1)
     confidence = scores[np.arange(len(scores)), class_ids]
-    keep = np.flatnonzero(confidence >= min_confidence)
+    wanted = confidence >= min_confidence
+    lowest = min_confidence
+    if weak_people is not None and weak_people < min_confidence:
+        wanted |= (class_ids == 0) & (confidence >= weak_people)
+        lowest = weak_people
+    keep = np.flatnonzero(wanted)
     if keep.size == 0:
         return []
 
@@ -213,7 +237,7 @@ def decode(
         boxes.tolist(),
         confidence[keep].tolist(),
         class_ids[keep].tolist(),
-        min_confidence,
+        lowest,
         NMS_OVERLAP,
     )
     found = [
@@ -221,7 +245,7 @@ def decode(
             int(class_ids[keep[i]]),
             LABELS[class_ids[keep[i]]],
             tuple(int(v) for v in corners[i]),
-            round(float(confidence[keep[i]]), 3),
+            _score(float(confidence[keep[i]]), min_confidence),
         )
         for i in np.asarray(chosen, dtype=int).ravel()
     ]
@@ -245,6 +269,27 @@ def split(found: list[Detection]) -> tuple[list[Detection], list[Detection], lis
         if all(overlap(pet.bbox, kept.bbox) < SAME_ANIMAL for kept in pets):
             pets.append(pet)
     return people, objects, pets
+
+
+def _score(confidence: float, min_confidence: float) -> float:
+    """Rounded for sending; a weak box is rounded down, so it can't round up into the reported."""
+    if confidence < min_confidence:
+        return math.floor(confidence * 1000) / 1000
+    return round(confidence, 3)
+
+
+def weak_candidates(
+    found: list[Detection], min_confidence: float, objects: list[Detection]
+) -> list[Detection]:
+    """Person boxes under `min_confidence`, leaving out anyone on a TV's screen, as split does."""
+    screens = [d.bbox for d in objects if d.label == "tv"]
+    return [
+        d
+        for d in found
+        if d.label == PERSON
+        and d.confidence < min_confidence
+        and not any(_on_screen(d.bbox, tv) for tv in screens)
+    ]
 
 
 def _on_screen(box: tuple[int, int, int, int], tv: tuple[int, int, int, int]) -> bool:
@@ -298,9 +343,10 @@ class Scene:
 
     def observe(self, bgr: np.ndarray, timestamp_ms: int) -> Observation:
         start = time.perf_counter()
-        found = self.detector.detect(bgr)
+        found = self.detector.detect(bgr, WEAK_PERSON)
         took = (time.perf_counter() - start) * 1000
-        people, objects, pets = split(found)
+        least = self.detector.min_confidence
+        people, objects, pets = split([d for d in found if d.confidence >= least])
         height, width = bgr.shape[:2]
         observation = Observation(
             camera_id=self.camera_id,
@@ -314,6 +360,7 @@ class Scene:
             pets=pets,
             inference_ms=round(took, 1),
             processing_fps=self._rate.tick(),
+            weak_people=weak_candidates(found, least, objects),
         )
         self.frames += 1
         return observation
