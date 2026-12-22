@@ -1,0 +1,153 @@
+{
+  "stages": {
+    "all": {
+      "seconds": 515.7,
+      "1 detector": 0.068,
+      "2 confidence": 0.0417,
+      "3 verification": 0.0812,
+      "4 tracking": 0.0282,
+      "5 pose": 0.0264,
+      "6 unknown": 0.1393,
+      "7 smoothing": 0.0234,
+      "8 classification": 0.1335,
+      "9 right": 0.4583
+    },
+    "lying": {
+      "seconds": 199.5,
+      "1 detector": 0.1709,
+      "2 confidence": 0.1044,
+      "3 verification": 0.1521,
+      "4 tracking": 0.0115,
+      "5 pose": 0.0594,
+      "6 unknown": 0.0728,
+      "7 smoothing": 0.0143,
+      "8 classification": 0.077,
+      "9 right": 0.3377
+    },
+    "scenario/gmdcsa24": {
+      "seconds": 297.9,
+      "1 detector": 0.0987,
+      "2 confidence": 0.0514,
+      "3 verification": 0.0413,
+      "4 tracking": 0.0361,
+      "5 pose": 0.0109,
+      "6 unknown": 0.0786,
+      "7 smoothing": 0.0247,
+      "8 classification": 0.1413,
+      "9 right": 0.5171
+    },
+    "scenario/stage2": {
+      "seconds": 217.8,
+      "1 detector": 0.026,
+      "2 confidence": 0.0283,
+      "3 verification": 0.1358,
+      "4 tracking": 0.0174,
+      "5 pose": 0.0476,
+      "6 unknown": 0.2225,
+      "7 smoothing": 0.0216,
+      "8 classification": 0.123,
+      "9 right": 0.3779
+    },
+    "sitting": {
+      "seconds": 204.3,
+      "1 detector": 0.0033,
+      "2 confidence": 0.0033,
+      "3 verification": 0.029,
+      "4 tracking": 0.0292,
+      "5 pose": 0.0055,
+      "6 unknown": 0.2066,
+      "7 smoothing": 0.0268,
+      "8 classification": 0.109,
+      "9 right": 0.5873
+    },
+    "standing": {
+      "seconds": 50.8,
+      "1 detector": 0.0041,
+      "3 verification": 0.04,
+      "4 tracking": 0.0434,
+      "6 unknown": 0.143,
+      "7 smoothing": 0.0733,
+      "8 classification": 0.1543,
+      "9 right": 0.5419
+    },
+    "walking": {
+      "seconds": 61.1,
+      "1 detector": 0.0016,
+      "3 verification": 0.0582,
+      "4 tracking": 0.0669,
+      "5 pose": 0.0104,
+      "6 unknown": 0.129,
+      "8 classification": 0.3827,
+      "9 right": 0.3512
+    }
+  },
+  "reasons": {
+    "6 unknown": {
+      "seconds": 71.9,
+      "flat": 0.0328,
+      "legs": 0.2891,
+      "legs_hidden": 0.3608,
+      "legs_unclear": 0.0442,
+      "seat": 0.0611,
+      "torso_hidden": 0.1494,
+      "torso_tilted": 0.0627
+    },
+    "7 smoothing": {
+      "seconds": 12.1,
+      "flat": 0.2373,
+      "legs": 0.7074,
+      "lowered": 0.0553
+    },
+    "8 classification": {
+      "seconds": 68.9,
+      "flat": 0.0206,
+      "legs": 0.4855,
+      "legs_hidden": 0.1612,
+      "legs_unclear": 0.058,
+      "lowered": 0.0073,
+      "no_pose": 0.1169,
+      "seat": 0.1013,
+      "tilted": 0.0073,
+      "torso_short": 0.0102,
+      "torso_tilted": 0.0316
+    }
+  },
+  "funnel": {
+    "any person box (from the weakest)": 0.932,
+    "a box over the threshold": 0.8903,
+    "followed or held (after the tracker)": 0.8091,
+    "shown (after verification)": 0.7809,
+    "shown with body points lately": 0.7546,
+    "a posture given": 0.6152,
+    "the right posture": 0.4583,
+    "right, of the time shown": 0.5868,
+    "right, of the time a posture was given": 0.7449
+  },
+  "classes": {
+    "sitting": {
+      "precision": 0.897,
+      "recall": 0.5873,
+      "f1": 0.7098,
+      "seconds": 204.3
+    },
+    "standing": {
+      "precision": 0.4067,
+      "recall": 0.5419,
+      "f1": 0.4647,
+      "seconds": 50.8
+    },
+    "walking": {
+      "precision": 0.5187,
+      "recall": 0.3512,
+      "f1": 0.4189,
+      "seconds": 61.1
+    },
+    "lying": {
+      "precision": 0.9157,
+      "recall": 0.3377,
+      "f1": 0.4935,
+      "seconds": 199.5
+    },
+    "macro_f1": 0.5217
+  }
+}

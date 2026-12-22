@@ -1,0 +1,145 @@
+{
+  "frames": 16779,
+  "frames_a_second": 9.6,
+  "pauses": 5,
+  "round_trip_ms": {
+    "median": 95.9,
+    "mean": 104.2,
+    "p95": 163.2,
+    "max": 1375.5
+  },
+  "inference_ms": {
+    "median": 80.1,
+    "mean": 84.9,
+    "p95": 129.5,
+    "max": 381.2
+  },
+  "people_detected": {
+    "0": 7223,
+    "1": 5260,
+    "2": 3766,
+    "3": 525,
+    "4": 5
+  },
+  "people_followed": {
+    "0": 6711,
+    "1": 4290,
+    "2": 4790,
+    "3": 851,
+    "4": 137
+  },
+  "server_rss_mb": [
+    148.6,
+    551.5,
+    553.3,
+    557.0,
+    557.1,
+    557.2,
+    713.8,
+    798.9,
+    805.0,
+    806.0,
+    808.2,
+    809.4,
+    809.4,
+    809.4,
+    809.4,
+    809.4,
+    809.8,
+    811.8,
+    814.3,
+    814.8,
+    814.8,
+    815.3,
+    815.6,
+    815.6,
+    815.6,
+    815.6,
+    815.6,
+    815.6,
+    815.8,
+    815.8,
+    815.9,
+    816.0,
+    816.1,
+    816.5,
+    816.5,
+    816.5,
+    816.5,
+    817.1,
+    817.1,
+    817.5,
+    817.5,
+    819.4,
+    820.0,
+    820.0,
+    820.0,
+    820.0,
+    820.0,
+    820.0,
+    820.0,
+    820.2,
+    821.1,
+    821.1,
+    821.1,
+    821.3,
+    821.3,
+    821.3,
+    821.5,
+    821.8,
+    821.8,
+    821.8,
+    821.8,
+    821.8
+  ],
+  "server_cpu_cores": {
+    "median": 7.7,
+    "mean": 7.6,
+    "p95": 8.6,
+    "max": 8.8
+  },
+  "load_at_start": [
+    1.5,
+    5.3,
+    6.3
+  ],
+  "load_at_end": [
+    9.5,
+    9.6,
+    8.8
+  ],
+  "history": {
+    "intervals": 345,
+    "gaps": 5,
+    "overlapping_intervals": 0,
+    "intervals_outside_their_segment": 0,
+    "intervals_during_pauses": 0,
+    "events": 582,
+    "segments": 163,
+    "database_mb": 0.42,
+    "summary_room": {
+      "occupied_seconds": 1084.6,
+      "empty_seconds": 555.8,
+      "uncertain_seconds": 101.3,
+      "unavailable_seconds": 0.0,
+      "paused_seconds": 48.0,
+      "covered_seconds": 1741.6,
+      "gaps": 5
+    },
+    "summary_people": [
+      {
+        "person_id": null,
+        "name": null,
+        "seconds": {
+          "sitting": 766.5,
+          "standing": 363.7,
+          "walking": 258.0,
+          "bending": 0.0,
+          "lying": 2.1,
+          "unknown": 272.8
+        },
+        "observed_seconds": 1663.1
+      }
+    ]
+  }
+}

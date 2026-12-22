@@ -1,6 +1,6 @@
 """Following people on labelled footage: tracking, occupancy, postures, timers and attribution.
 
-  LD_LIBRARY_PATH=... uv run python evaluation/human.py FOOTAGE --out evaluation/results/human.json
+  uv run python evaluation/human.py FOOTAGE --out evaluation/results/human.json
 
 FOOTAGE is a folder with `videos/` and `checks/` laid out as in the earlier home-monitoring
 research, as for scene_videos.py. Only the sets below are read. The held-out sets kept for final
@@ -24,10 +24,43 @@ Every threshold was fixed before any of these sets was scored; none was tuned on
 
 Frames are read at --rate a second, each timed by its place in the video, as the dashboard
 sends them.
+
+`--split` chooses the development or the held-out footage (PHASE_9A.md, fixed before Phase 9A
+changed anything), or Phase 9A.1's fresh test (PHASE_9A_1.md). Development footage may be
+looked at clip by clip; the others are run only for chosen, frozen code, and only their totals
+are read:
+
+- dev: the sets above, with GMDCSA24 subjects 1 and 2 only.
+- test: CAVIAR's five clips in `videos/stage3-15/caviar` (tracking and occupancy), GMDCSA24
+  subjects 3 and 4, and MCFD (`videos/stage2-public/mcfd`, labels `checks/stage02_sitting/
+  mcfd_labels.json`): one actor in a room filmed by eight cameras near the ceiling, three
+  scenarios. Its AVI headers say 120 frames a second; the cameras recorded 30.
+- fresh: postures only, CAUCAFall (`videos/caucafall`, labels `videos/stage2-public/omnifall/
+  labels/caucafall.csv`): ten people in one room, one camera, 100 clips, labelled by OmniFall
+  alone.
+- own: postures only, on footage of your own. FOOTAGE is a folder with the videos and a
+  `labels.csv` with a row per labelled span: `video,start,end,posture,person,room`. `video` is
+  the path from that folder, `start` and `end` are seconds, `posture` is standing, sitting,
+  walking, lying or bending (leave out time that is none of them, or unclear), and `person` and
+  `room` name who and where (any names; they keep validation from mixing people). Its frames
+  can be written with --frames, as development footage's: keep footage for a final test in a
+  separate folder, and never write its frames.
+
+`--detector model@size`, `--min-confidence` and `--override module.NAME=value` (a JSON value,
+repeatable) run another configuration for comparisons; all of them are recorded in the output.
+An override replaces a module's constant where it is read, e.g. `cvpipeline.room.POSE_SLOW`.
+
+Postures are also scored by scenario, and "supported" means footage from a fixed household
+camera that can see the whole body (GMDCSA24 and MCFD); the stage 2 clips, chosen to be hard for
+pose (covers, close-ups), are reported apart. Both are fixed by the footage, not by its results.
 """
 
 import argparse
+import csv
+import gzip
+import importlib
 import json
+import os
 import statistics
 import sys
 import time
@@ -35,60 +68,120 @@ import xml.etree.ElementTree as ElementTree
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+import cvpipeline.room
 from cvpipeline.device import video_images
+from cvpipeline.faces import FaceReader
 from cvpipeline.pose import PoseEstimator
-from cvpipeline.posture import LYING, SITTING, STANDING, UNKNOWN, WALKING
+from cvpipeline.posture import BENDING, LYING, SITTING, STANDING, UNKNOWN, WALKING
 from cvpipeline.room import Room, Segment
-from cvpipeline.scene import DEFAULT_DETECTOR, Scene, SceneDetector, overlap
+from cvpipeline.scene import DEFAULT_DETECTOR, DETECTORS, Scene, SceneDetector, overlap
 
 MATCH = 0.5  # IoU for a found box to be a real one
 TALL = 48  # pixels; CAVIAR also boxes people far down the corridor, a few pixels tall
-CAVIAR = [
-    ("Rest_InChair.mpg", "ricgt.xml"),
-    ("EnterExitCrossingPaths1front.mpg", "feecp1gt.xml"),
-    ("EnterExitCrossingPaths2cor.mpg", "ceecp2gt.xml"),
-]
+CAVIAR = {
+    "dev": [
+        ("videos/caviar/Rest_InChair.mpg", "ricgt.xml"),
+        ("videos/caviar/EnterExitCrossingPaths1front.mpg", "feecp1gt.xml"),
+        ("videos/caviar/EnterExitCrossingPaths2cor.mpg", "ceecp2gt.xml"),
+    ],
+    "test": [
+        ("videos/stage3-15/caviar/caviar_Browse_WhileWaiting1.mpg", "bww1gt.xml"),
+        ("videos/stage3-15/caviar/caviar_LeftBag_AtChair.mpg", "lb2gt.xml"),
+        ("videos/stage3-15/caviar/caviar_Meet_WalkTogether1.mpg", "mwt1gt.xml"),
+        ("videos/stage3-15/caviar/caviar_OneLeaveShopReenter1cor.mpg", "colsr1gt.xml"),
+        ("videos/stage3-15/caviar/caviar_OneStopEnter1cor.mpg", "cose1gt.xml"),
+    ],
+}
+GMDCSA24_SUBJECTS = {"dev": ("Subject_1", "Subject_2"), "test": ("Subject_3", "Subject_4")}
 # Where the labels leave people out: in the corridor, two people stand at the far end, in view
 # throughout, and nobody there is labelled. Boxes whose bottom is above this line are "don't care"
 # in the second set of numbers ("far_end_excluded"); the first set counts them as false.
 FAR_END = {"EnterExitCrossingPaths2cor.mpg": 60}
-CLASSES = (SITTING, STANDING, WALKING, LYING)
+# Scored where labelled: macro F1 averages only the classes with labelled time, and no research
+# set labels bending, so it is scored only on footage of your own (--split own).
+CLASSES = (SITTING, STANDING, WALKING, LYING, BENDING)
 STAGE2 = "checks/stage02_sitting"
+# Scenario groups from a household camera seeing the whole body
+SUPPORTED = ("gmdcsa24", "mcfd", "caucafall")
 
 
 # Reading footage
 
 
+def group_of(clip: str) -> str:
+    """The person a clip shows, for validation by person: gmdcsa24/Subject_1, stage2/<clip>
+    (each stage 2 clip has different people), or own/<person>."""
+    return "/".join(clip.split("/")[:2])
+
+
+def fold_name(group: str) -> str:
+    return group.replace("/", "__") + ".json"
+
+
 class Runner:
     """Plays clips through the scene detector and a Room, as the backend does."""
 
-    def __init__(self, root: Path, rate: float, pose: bool):
-        self.root, self.rate = root, rate
-        self.detector = SceneDetector(DEFAULT_DETECTOR)
+    def __init__(
+        self,
+        root: Path,
+        rate: float,
+        pose: bool,
+        detector: SceneDetector | None = None,
+        inside: bool = False,
+        folds: Path | None = None,
+    ):
+        """With `inside`, each frame's view also carries, under `_inside`, every person's latest
+        reading before smoothing, and their body points on frames where a pose was read. With
+        `folds`, each posture clip is read with the learned model trained without its person
+        (posture_learning.py --save-folds), and other clips with the one trained on everyone."""
+        self.root, self.rate, self.inside, self.folds = root, rate, inside, folds
+        self.detector = detector or SceneDetector(DEFAULT_DETECTOR)
         self.poses = PoseEstimator() if pose else None
+        self.faces = FaceReader()  # as the backend has: faces can show a box to be a person
         self.timings = defaultdict(list)
 
-    def play(self, path: str):
+    def play(self, path: str, fps: float | None = None, clip: str | None = None):
         """Every frame's time, observation and view, then the stored records, by kind."""
         scene = Scene(self.detector, "evaluation", source="video")
-        room = Room(path, self.poses)
+        if self.folds is not None:
+            model = self.folds / fold_name(group_of(clip)) if clip else None
+            cvpipeline.room.POSTURE_MODEL = str(
+                model if model and model.exists() else self.folds / "all.json"
+            )
+        room = Room(path, self.poses, self.faces)
         played, records = [], []
-        for time_ms, image in video_images(self.root / path, self.rate):
+        posed: dict[int, float] = {}  # track -> watched time of the pose last written out
+        for time_ms, image in video_images(self.root / path, self.rate, fps):
             seen = scene.observe(image, time_ms)
             update = room.observe(seen, image)
+            if self.inside:
+                update.view["_inside"] = _internals(room, posed)
             records += update.records
             played.append((seen.timestamp_ms, seen, update.view))
             self.timings["inference_ms"].append(seen.inference_ms)
-            for name in ("tracking_ms", "pose_ms"):
+            for name in ("tracking_ms", "pose_ms", "face_ms"):
                 self.timings[name].append(update.view["metrics"][name])
         records += room.close().records
         stored = defaultdict(dict)
         for record in records:
             stored[type(record).__name__][record.id] = record
         return played, stored
+
+
+def _internals(room: Room, posed: dict[int, float]) -> dict:
+    found = {}
+    for track_id, person in room.people.items():
+        reading = person.reading
+        state = {"reading": [reading.posture, reading.reason, round(reading.evidence, 3)]}
+        if person.pose is not None and posed.get(track_id) != person.pose_at:
+            posed[track_id] = person.pose_at
+            state["points"] = np.round(person.pose.points, 3).tolist()
+        found[track_id] = state
+    return found
 
 
 def durations(played: list, rate: float) -> list[float]:
@@ -113,12 +206,13 @@ def caviar_truth(path: Path) -> dict[int, dict[int, tuple]]:
     return truth
 
 
-def tracking(runner: Runner) -> dict:
+def tracking(runner: Runner, split: str) -> dict:
     found = {"clips": {}}
     totals = defaultdict(list)
-    for video, labels in CAVIAR:
-        truth = caviar_truth(runner.root / "videos/caviar" / labels)
-        played, _ = runner.play(f"videos/caviar/{video}")
+    for path, labels in CAVIAR[split]:
+        video = Path(path).name
+        truth = caviar_truth(runner.root / Path(path).parent / labels)
+        played, _ = runner.play(path)
         scored, banded = [], []
         far = FAR_END.get(video, -1)
         for time_ms, seen, view in played:
@@ -209,6 +303,8 @@ def _mot(frames: list) -> dict:
         "fragmentations": fragments,
         "recovered_same_id": recovered,
         "recoveries": gaps,
+        "precision": _ratio(tp, tp + fp),
+        "recall": _ratio(tp, tp + fn),
         "mota": _ratio(real_total - fn - fp - switches, real_total),
         "idf1": _ratio(2 * idtp, real_total + found_total),
         "idtp": idtp,
@@ -259,7 +355,15 @@ def _detections(frames: list) -> dict:
         fn += len(care) - len(found)
         fp += len(boxes) - len(found)
         count_right += len(boxes) == len(care)
-    return {"tp": tp, "fp": fp, "fn": fn, "count_right": count_right, "frames": len(frames)}
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "precision": _ratio(tp, tp + fp),
+        "recall": _ratio(tp, tp + fn),
+        "count_right": count_right,
+        "frames": len(frames),
+    }
 
 
 def _predictions(scored: list) -> dict:
@@ -308,11 +412,14 @@ def _add(results: list[dict]) -> dict:
     for result in results:
         for key, value in result.items():
             if isinstance(value, int | float) and not isinstance(value, bool):
-                if key not in ("mota", "idf1", "hota"):
+                if key not in ("mota", "idf1", "hota", "precision", "recall"):
                     total[key] += value
             if key == "_sums":
                 total.update(value)
     total = dict(total)
+    if "tp" in total:
+        total["precision"] = _ratio(total["tp"], total["tp"] + total["fp"])
+        total["recall"] = _ratio(total["tp"], total["tp"] + total["fn"])
     if "real_total" in total:
         total["mota"] = _ratio(
             total["real_total"] - total["fn"] - total["fp"] - total["id_switches"],
@@ -355,44 +462,202 @@ def stage2_truth(clip: dict) -> list[tuple[str, float, float]]:
     return [(names[k], a, b) for k in names for a, b in clip.get(k, [])]
 
 
-def postures(runner: Runner, limit: int | None) -> dict:
-    labels = json.loads((runner.root / STAGE2 / "gmdcsa24_labels.json").read_text())["clips"]
-    clips = [(f"gmdcsa24/{name}", c["path"], gmdcsa24_truth(c)) for name, c in labels.items()]
-    stage2 = json.loads((runner.root / STAGE2 / "labels.json").read_text())
-    paths = json.loads((runner.root / STAGE2 / "clips.json").read_text())
-    clips += [
-        (f"stage2/{name}", paths[name]["path"], stage2_truth(c))
-        for name, c in stage2.items()
-        if name != "_note"
+def mcfd_truth(clip: dict) -> list[tuple[str, float, float]]:
+    """Where MCFD's own periods and OmniFall's agree. OmniFall has no standing for MCFD: the
+    actor's upright time is all `walk`, and MCFD's own says "walking or standing"."""
+    own, omni = defaultdict(list), defaultdict(list)
+    for label, a, b in clip["mcfd"]:
+        own[label].append((a, b))
+    for label, a, b in clip["omnifall"]:
+        omni[label].append((a, b))
+    states = {
+        SITTING: _both(own["sitting"], omni["sitting"]),
+        WALKING: _both(own["walking or standing"], omni["walk"]),
+        LYING: _both(own["lying on a sofa"], omni["lying"]),
+        "floor": _both(own["lying on the ground"], omni["fallen"]),
+    }
+    return [(state, a, b) for state, spans in states.items() for a, b in spans]
+
+
+CAUCAFALL_LABELS = "videos/stage2-public/omnifall/labels/caucafall.csv"
+OMNIFALL_IDS = {"0": WALKING, "4": SITTING, "6": LYING, "8": STANDING, "2": "floor"}
+
+
+def caucafall_clips(root: Path) -> list[tuple[str, str, str, list, float | None]]:
+    """CAUCAFall, scored where OmniFall labels a supported posture (`floor`: fallen)."""
+    truth = defaultdict(list)
+    with open(root / CAUCAFALL_LABELS) as labels:
+        for row in csv.DictReader(labels):
+            if row["label"] in OMNIFALL_IDS:
+                span = (OMNIFALL_IDS[row["label"]], float(row["start"]), float(row["end"]))
+                truth[row["path"].split("/")[-1]].append(span)
+    clips = []
+    for path in sorted((root / "videos/caucafall").glob("Subject.*/*.avi")):
+        kind = "fall" if path.stem.startswith("Fall") else "adl"
+        relative = str(path.relative_to(root))
+        clips.append(
+            (f"caucafall/{path.stem}", f"caucafall/{kind}", relative, truth[path.stem], None)
+        )
+    return clips
+
+
+OWN_POSTURES = (STANDING, SITTING, WALKING, LYING, BENDING)
+
+
+def own_clips(root: Path) -> list[tuple[str, str, str, list, float | None]]:
+    """Footage of your own, labelled in `labels.csv` (see --split own)."""
+    truth, where = defaultdict(list), {}
+    with open(root / "labels.csv", newline="") as labels:
+        for line, row in enumerate(csv.DictReader(labels), start=2):
+            video, posture = row["video"].strip(), row["posture"].strip().lower()
+            start, end = float(row["start"]), float(row["end"])
+            person, room = row["person"].strip(), row["room"].strip()
+            if posture not in OWN_POSTURES:
+                raise ValueError(f"labels.csv line {line}: posture must be one of {OWN_POSTURES}")
+            if not 0 <= start < end:
+                raise ValueError(f"labels.csv line {line}: start must be before end")
+            if not person or not room or "/" in person:
+                raise ValueError(f"labels.csv line {line}: name the person (no /) and the room")
+            if where.setdefault(video, (person, room)) != (person, room):
+                raise ValueError(f"labels.csv line {line}: {video} has another person or room")
+            if any(a < end and start < b for _, a, b in truth[video]):
+                raise ValueError(f"labels.csv line {line}: overlaps another span of {video}")
+            truth[video].append((posture, start, end))
+    return [
+        (f"own/{where[video][0]}/{video}", f"own/{where[video][1]}", video, spans, None)
+        for video, spans in sorted(truth.items())
     ]
-    results = {}
-    for name, path, truth in clips[:limit]:
+
+
+def posture_clips(root: Path, split: str) -> list[tuple[str, str, str, list, float | None]]:
+    """(name, scenario, path, truth, frame rate to use) for the split's posture footage."""
+    if split == "fresh":
+        return caucafall_clips(root)
+    if split == "own":
+        return own_clips(root)
+    labels = json.loads((root / STAGE2 / "gmdcsa24_labels.json").read_text())["clips"]
+    clips = []
+    for name, c in labels.items():
+        if name.split("/")[0] in GMDCSA24_SUBJECTS[split]:
+            light = "night" if "night" in c.get("recorded", "").lower() else "day"
+            clips.append(
+                (f"gmdcsa24/{name}", f"gmdcsa24/{light}", c["path"], gmdcsa24_truth(c), None)
+            )
+    if split == "dev":
+        stage2 = json.loads((root / STAGE2 / "labels.json").read_text())
+        paths = json.loads((root / STAGE2 / "clips.json").read_text())
+        clips += [
+            (f"stage2/{name}", "stage2", paths[name]["path"], stage2_truth(c), None)
+            for name, c in stage2.items()
+            if name != "_note"
+        ]
+    else:
+        mcfd = json.loads((root / STAGE2 / "mcfd_labels.json").read_text())["clips"]
+        clips += [
+            (f"mcfd/{name}", "mcfd", c["path"], mcfd_truth(c), c["fps"]) for name, c in mcfd.items()
+        ]
+    return clips
+
+
+def postures(runner: Runner, split: str, limit: int | None, frames: Path | None = None) -> dict:
+    results, groups = {}, defaultdict(dict)
+    if frames is not None:
+        assert split in ("dev", "own"), "held-out footage is not looked at frame by frame"
+        frames = gzip.open(frames, "wt")
+    for name, scenario, path, truth, fps in posture_clips(runner.root, split)[:limit]:
         if not (runner.root / path).exists():
             results[name] = {"missing": True}
             continue
-        played, stored = runner.play(path)
+        played, stored = runner.play(path, fps, name)
+        if frames is not None:
+            _write_frames(frames, name, played, truth, runner.rate)
         results[name] = _score_postures(played, stored, truth, runner.rate)
-        print(name, results[name]["confusion"], file=sys.stderr, flush=True)
-    return {"clips": results, "total": _posture_totals(results)}
+        results[name]["scenario"] = scenario
+        groups[scenario][name] = results[name]
+        if split in ("dev", "own"):  # final tests are read as totals only
+            print(name, results[name]["confusion"], file=sys.stderr, flush=True)
+    if frames is not None:
+        frames.close()
+    supported = {
+        name: r for name, r in results.items() if r.get("scenario", "").split("/")[0] in SUPPORTED
+    }
+    return {
+        "clips": results,
+        "total": _posture_totals(results),
+        "supported": _posture_totals(supported),
+        "scenarios": {scenario: _posture_totals(found) for scenario, found in groups.items()},
+    }
+
+
+def _write_frames(out, name: str, played: list, truth: list, rate: float) -> None:
+    """One line per frame: the label, and each person shown with their posture and why."""
+    for (time_ms, seen, view), lasts in zip(played, durations(played, rate), strict=True):
+        real = next((s for s, a, b in truth if a <= time_ms / 1000 < b), None)
+        tracks = [
+            {
+                "id": t["track_id"],
+                "observed": t["observed"],
+                "bbox": t["bbox"],
+                "confidence": t["confidence"],
+                "posture": t["posture"],
+                "speed": t.get("speed"),
+                "verified_by": t.get("verified_by"),
+                "pose": t["pose"]["available"],
+            }
+            for t in view["tracks"]
+        ]
+        for track in tracks:
+            track.update(view.get("_inside", {}).get(track["id"], {}))
+        row = {
+            "clip": name,
+            "t": time_ms / 1000,
+            "lasts": round(lasts, 4),
+            "label": real,
+            "size": [seen.frame_width, seen.frame_height],
+            "people": [[d.bbox, d.confidence] for d in seen.people],
+            "weak": [[d.bbox, d.confidence] for d in seen.weak_people],
+            "objects": [[d.label, d.bbox] for d in seen.objects],
+            "tracks": tracks,
+            "candidates": view.get("candidates", []),
+        }
+        out.write(json.dumps(row) + "\n")
 
 
 def _score_postures(played, stored, truth, rate) -> dict:
-    confusion = Counter()
+    """Second by second against the labels. All of this footage shows one person at a time, so
+    every person shown beyond one, anywhere in the clip, is a false person (`extra_people`).
+
+    People are counted twice: as shown live, frame by frame, and as the history kept says,
+    from its segments (`history_`). They differ where the history is filled in afterwards: a
+    track counted only once shown to be a person is counted from when it was first seen."""
+    confusion, people = Counter(), Counter()
+    segments = list(stored["Segment"].values())
     for (time_ms, _, view), lasts in zip(played, durations(played, rate), strict=True):
+        shown = [t for t in view["tracks"] if t["observed"]]
+        extra = max(0, len(shown) - 1) * lasts
+        kept = sum(
+            1
+            for s in segments
+            if s.started_at <= time_ms and (s.ended_at is None or time_ms < s.ended_at)
+        )
+        people["extra_seconds"] += extra
+        people["history_extra_seconds"] += max(0, kept - 1) * lasts
+        people["clip_seconds"] += lasts
         real = next((s for s, a, b in truth if a <= time_ms / 1000 < b), None)
         if real is None:
             continue
+        people["labelled_seconds"] += lasts
+        people["found_seconds"] += lasts if shown else 0
+        people["history_found_seconds"] += lasts if kept else 0
+        people["extra_labelled_seconds"] += extra
         expected = LYING if real == "floor" else real
-        seen = [t["posture"]["state"] for t in view["tracks"] if t["observed"]]
+        seen = [t["posture"]["state"] for t in shown]
         if not seen:
             guess = "nobody"
         elif expected in seen:
             guess = expected  # someone in view is doing it; with several people, any counts
         else:
-            biggest = max(
-                (t for t in view["tracks"] if t["observed"]), key=lambda t: _area(t["bbox"])
-            )
-            guess = biggest["posture"]["state"]
+            guess = max(shown, key=lambda t: _area(t["bbox"]))["posture"]["state"]
         confusion[f"{real}>{guess}"] += round(lasts, 4)
     intervals = list(stored["Interval"].values())
     timing = {}
@@ -406,14 +671,22 @@ def _score_postures(played, stored, truth, rate) -> dict:
             "right": round(_overlap_total(mine, spans), 2),
             "delays": _delays(mine, spans, played[-1][0] / 1000 if played else 0),
         }
-    return {"confusion": dict(confusion), "durations": timing}
+    return {
+        "confusion": dict(confusion),
+        "durations": timing,
+        "people": {k: round(v, 3) for k, v in people.items()},
+    }
 
 
 def _posture_totals(results: dict) -> dict:
     confusion, timing = Counter(), defaultdict(Counter)
     delays = defaultdict(list)
+    people = Counter()
+    clips_with_extra = 0
     for result in results.values():
         confusion.update(result.get("confusion", {}))
+        people.update(result.get("people", {}))
+        clips_with_extra += result.get("people", {}).get("extra_seconds", 0) >= 1.0
         for state, found in result.get("durations", {}).items():
             timing[state].update({k: found[k] for k in ("real", "counted", "right")})
             delays[state] += found["delays"]
@@ -448,15 +721,44 @@ def _posture_totals(results: dict) -> dict:
     total = sum(real.values())
     unknown = sum(s for k, s in confusion.items() if k.endswith(f">{UNKNOWN}"))
     nobody = sum(s for k, s in confusion.items() if k.endswith(">nobody"))
-    f1s = [c["f1"] or 0 for c in per_class.values()]
+    f1s = [c["f1"] or 0 for c in per_class.values() if c["labelled_seconds"] > 0]
+    found, extra = people["found_seconds"], people["extra_labelled_seconds"]
     return {
+        "clips": len(results),
         "per_class": per_class,
-        "macro_f1": round(statistics.fmean(f1s), 3),
+        "macro_f1": round(statistics.fmean(f1s), 3) if f1s else None,
+        "accuracy": _ratio(sum(s for k, s in confusion.items() if _right(k)), total),
         "unknown_share": _ratio(unknown, total),
         "nobody_share": _ratio(nobody, total),
+        # Labelled time given a posture at all, right or wrong
+        "coverage": _ratio(total - unknown - nobody, total),
+        "accuracy_when_known": _ratio(
+            sum(s for k, s in confusion.items() if _right(k)), total - unknown - nobody
+        ),
         "labelled_seconds": round(total, 1),
         "confusion_seconds": {k: round(v, 1) for k, v in sorted(confusion.items())},
+        # One person at a time in all of this footage: anyone shown beyond one is false
+        "person_detection": {
+            "recall_seconds": _ratio(found, people["labelled_seconds"]),
+            "precision_seconds": _ratio(found, found + extra),
+            "extra_person_seconds": round(people["extra_seconds"], 1),
+            "extra_person_seconds_per_minute": _ratio(
+                60 * people["extra_seconds"], people["clip_seconds"]
+            ),
+            "clips_with_an_extra_person_for_1s": clips_with_extra,
+            "clip_seconds": round(people["clip_seconds"], 1),
+            # As the history kept says: someone there while labelled, and anyone beyond one
+            "history_recall_seconds": _ratio(
+                people["history_found_seconds"], people["labelled_seconds"]
+            ),
+            "history_extra_person_seconds": round(people["history_extra_seconds"], 1),
+        },
     }
+
+
+def _right(key: str) -> bool:
+    real, guess = key.split(">")
+    return guess == (LYING if real == "floor" else real)
 
 
 def _delays(mine, spans, clip_end) -> list[float | None]:
@@ -649,17 +951,54 @@ def main() -> None:
     parser.add_argument("--only", default="tracking,posture,timers,identity")
     parser.add_argument("--rate", type=float, default=10.0, help="frames a second, as sent")
     parser.add_argument("--limit", type=int, help="score only the first clips of each set")
+    parser.add_argument("--split", choices=("dev", "test", "fresh", "own"), default="dev")
+    parser.add_argument("--frames", type=Path, help="write each posture frame here (dev only)")
+    parser.add_argument("--detector", default=f"{DEFAULT_DETECTOR}@{DETECTORS[DEFAULT_DETECTOR]}")
+    parser.add_argument("--min-confidence", type=float, help="the detector's, if not its own")
+    parser.add_argument("--override", action="append", default=[], help="module.NAME=json")
+    parser.add_argument(
+        "--posture-folds",
+        type=Path,
+        help="learned posture models per left-out person (posture_learning.py --save-folds)",
+    )
+    parser.add_argument(
+        "--threads", type=int, help="OpenCV's threads (it ignores OMP_NUM_THREADS); all if unset"
+    )
     args = parser.parse_args()
+    if args.threads:
+        cv2.setNumThreads(args.threads)
     for reserved in ("stage8-holdout", "stage9-holdout", "stage5-charades"):
         assert reserved not in str(args.footage)
     started = time.perf_counter()
-    runner = Runner(args.footage, args.rate, pose=True)
-    found = {"rate": args.rate, "detector": DEFAULT_DETECTOR}
+    overrides = dict(_override(o) for o in args.override)
+    model, _, size = args.detector.partition("@")
+    detector = SceneDetector(model, int(size) if size else None)
+    if args.min_confidence is not None:
+        detector.min_confidence = args.min_confidence
+    runner = Runner(
+        args.footage, args.rate, True, detector, args.frames is not None, args.posture_folds
+    )
+    found = {
+        "rate": args.rate,
+        "detector": {
+            "model": detector.model,
+            "input_size": detector.input_size,
+            "min_confidence": detector.min_confidence,
+        },
+        "overrides": overrides,
+        "posture_folds": str(args.posture_folds) if args.posture_folds else None,
+        "split": args.split,
+        "load_at_start": " ".join(f"{v:.2f}" for v in os.getloadavg()),
+    }
+    if args.split in ("fresh", "own"):
+        args.only = "posture"  # posture labels only
     for part in args.only.split(","):
         if part == "tracking":
-            found["tracking"] = tracking(runner)
+            found["tracking"] = tracking(runner, args.split)
         elif part == "posture":
-            found["posture"] = postures(runner, args.limit)
+            found["posture"] = postures(runner, args.split, args.limit, args.frames)
+        elif part in ("timers", "identity") and args.split == "test":
+            continue  # development footage only
         elif part == "timers":
             found["timers"] = timers(runner)
         elif part == "identity":
@@ -675,9 +1014,20 @@ def main() -> None:
         if values
     }
     found["seconds"] = round(time.perf_counter() - started, 1)
+    found["load_at_end"] = " ".join(f"{v:.2f}" for v in os.getloadavg())
     args.out.write_text(json.dumps(found, indent=2) + "\n")
     totals = {k: v.get("total", v) if isinstance(v, dict) else v for k, v in found.items()}
     print(json.dumps(totals, indent=2))
+
+
+def _override(text: str) -> tuple[str, object]:
+    """Set `module.NAME` to a JSON value, where the module reads it. Returns what was set."""
+    name, _, value = text.partition("=")
+    module, _, constant = name.rpartition(".")
+    target = importlib.import_module(module)
+    assert hasattr(target, constant), f"{module} has no {constant}"
+    setattr(target, constant, json.loads(value))
+    return name, json.loads(value)
 
 
 if __name__ == "__main__":

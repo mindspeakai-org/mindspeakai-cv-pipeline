@@ -1,0 +1,553 @@
+{
+  "load_at_start": "2.19 6.97 8.20",
+  "detector": "yolox_tiny",
+  "threads": "4",
+  "detector/nobody": {
+    "frames": 150,
+    "people_seen_median": 0.0,
+    "fps": 18.7,
+    "total_ms": {
+      "median": 45.4,
+      "p95": 96.6,
+      "mean": 53.6
+    },
+    "inference_ms": {
+      "median": 45.4,
+      "p95": 96.5,
+      "mean": 53.5
+    },
+    "cpu_cores_busy": 8.96,
+    "rss_mb_before": 888.1,
+    "rss_mb_after": 888.2
+  },
+  "tracking/nobody": {
+    "frames": 150,
+    "people_seen_median": 0.0,
+    "fps": 27.0,
+    "total_ms": {
+      "median": 34.1,
+      "p95": 47.0,
+      "mean": 37.0
+    },
+    "inference_ms": {
+      "median": 33.0,
+      "p95": 45.8,
+      "mean": 35.9
+    },
+    "tracking_ms": {
+      "median": 1.0,
+      "p95": 1.3,
+      "mean": 1.0
+    },
+    "pose_ms": {
+      "median": 0.0,
+      "p95": 0.1,
+      "mean": 0.0
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 9.65,
+    "rss_mb_before": 888.2,
+    "rss_mb_after": 888.9
+  },
+  "pose/nobody": {
+    "frames": 150,
+    "people_seen_median": 0.0,
+    "fps": 24.5,
+    "total_ms": {
+      "median": 32.6,
+      "p95": 72.1,
+      "mean": 40.8
+    },
+    "inference_ms": {
+      "median": 31.6,
+      "p95": 70.0,
+      "mean": 39.4
+    },
+    "tracking_ms": {
+      "median": 1.0,
+      "p95": 2.1,
+      "mean": 1.2
+    },
+    "pose_ms": {
+      "median": 0.0,
+      "p95": 0.1,
+      "mean": 0.0
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 9.5,
+    "rss_mb_before": 888.9,
+    "rss_mb_after": 888.9
+  },
+  "identity/nobody": {
+    "frames": 150,
+    "people_seen_median": 0.0,
+    "fps": 11.6,
+    "total_ms": {
+      "median": 81.9,
+      "p95": 134.0,
+      "mean": 86.5
+    },
+    "inference_ms": {
+      "median": 80.1,
+      "p95": 129.8,
+      "mean": 82.3
+    },
+    "tracking_ms": {
+      "median": 1.8,
+      "p95": 2.8,
+      "mean": 1.9
+    },
+    "pose_ms": {
+      "median": 0.0,
+      "p95": 0.1,
+      "mean": 0.0
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 2.1
+    },
+    "cpu_cores_busy": 8.38,
+    "rss_mb_before": 888.9,
+    "rss_mb_after": 889.1
+  },
+  "detector/one": {
+    "frames": 150,
+    "people_seen_median": 1.0,
+    "fps": 19.5,
+    "total_ms": {
+      "median": 47.0,
+      "p95": 69.5,
+      "mean": 51.4
+    },
+    "inference_ms": {
+      "median": 47.0,
+      "p95": 69.4,
+      "mean": 51.3
+    },
+    "cpu_cores_busy": 9.45,
+    "rss_mb_before": 920.8,
+    "rss_mb_after": 920.8
+  },
+  "tracking/one": {
+    "frames": 150,
+    "people_seen_median": 1.0,
+    "fps": 19.3,
+    "total_ms": {
+      "median": 47.4,
+      "p95": 70.1,
+      "mean": 51.7
+    },
+    "inference_ms": {
+      "median": 45.6,
+      "p95": 68.3,
+      "mean": 49.9
+    },
+    "tracking_ms": {
+      "median": 1.6,
+      "p95": 1.9,
+      "mean": 1.6
+    },
+    "pose_ms": {
+      "median": 0.1,
+      "p95": 0.2,
+      "mean": 0.1
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 9.41,
+    "rss_mb_before": 920.8,
+    "rss_mb_after": 920.8
+  },
+  "pose/one": {
+    "frames": 150,
+    "people_seen_median": 1.0,
+    "fps": 16.5,
+    "total_ms": {
+      "median": 53.9,
+      "p95": 93.0,
+      "mean": 60.6
+    },
+    "inference_ms": {
+      "median": 49.5,
+      "p95": 77.4,
+      "mean": 52.5
+    },
+    "tracking_ms": {
+      "median": 1.5,
+      "p95": 2.4,
+      "mean": 1.8
+    },
+    "pose_ms": {
+      "median": 0.1,
+      "p95": 30.4,
+      "mean": 6.1
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 8.37,
+    "rss_mb_before": 920.8,
+    "rss_mb_after": 922.8
+  },
+  "identity/one": {
+    "frames": 150,
+    "people_seen_median": 1.0,
+    "fps": 17.2,
+    "total_ms": {
+      "median": 52.9,
+      "p95": 89.4,
+      "mean": 58.1
+    },
+    "inference_ms": {
+      "median": 48.2,
+      "p95": 60.5,
+      "mean": 48.9
+    },
+    "tracking_ms": {
+      "median": 1.5,
+      "p95": 2.2,
+      "mean": 1.7
+    },
+    "pose_ms": {
+      "median": 0.1,
+      "p95": 29.9,
+      "mean": 6.1
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 10.0,
+      "mean": 1.3
+    },
+    "cpu_cores_busy": 8.42,
+    "rss_mb_before": 922.8,
+    "rss_mb_after": 923.9
+  },
+  "detector/two": {
+    "frames": 150,
+    "people_seen_median": 2.0,
+    "fps": 19.6,
+    "total_ms": {
+      "median": 50.3,
+      "p95": 62.1,
+      "mean": 51.0
+    },
+    "inference_ms": {
+      "median": 50.2,
+      "p95": 62.1,
+      "mean": 51.0
+    },
+    "cpu_cores_busy": 9.58,
+    "rss_mb_before": 947.7,
+    "rss_mb_after": 947.7
+  },
+  "tracking/two": {
+    "frames": 150,
+    "people_seen_median": 2.0,
+    "fps": 16.3,
+    "total_ms": {
+      "median": 53.7,
+      "p95": 95.8,
+      "mean": 61.4
+    },
+    "inference_ms": {
+      "median": 51.0,
+      "p95": 92.8,
+      "mean": 58.7
+    },
+    "tracking_ms": {
+      "median": 2.3,
+      "p95": 3.5,
+      "mean": 2.4
+    },
+    "pose_ms": {
+      "median": 0.2,
+      "p95": 0.3,
+      "mean": 0.2
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 8.96,
+    "rss_mb_before": 947.7,
+    "rss_mb_after": 947.7
+  },
+  "pose/two": {
+    "frames": 150,
+    "people_seen_median": 2.0,
+    "fps": 16.3,
+    "total_ms": {
+      "median": 52.4,
+      "p95": 90.6,
+      "mean": 61.4
+    },
+    "inference_ms": {
+      "median": 42.4,
+      "p95": 54.8,
+      "mean": 43.6
+    },
+    "tracking_ms": {
+      "median": 2.0,
+      "p95": 2.6,
+      "mean": 2.1
+    },
+    "pose_ms": {
+      "median": 0.2,
+      "p95": 49.6,
+      "mean": 15.6
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 7.19,
+    "rss_mb_before": 947.7,
+    "rss_mb_after": 1038.1
+  },
+  "identity/two": {
+    "frames": 150,
+    "people_seen_median": 2.0,
+    "fps": 15.4,
+    "total_ms": {
+      "median": 50.2,
+      "p95": 130.9,
+      "mean": 64.8
+    },
+    "inference_ms": {
+      "median": 43.3,
+      "p95": 62.6,
+      "mean": 45.6
+    },
+    "tracking_ms": {
+      "median": 2.0,
+      "p95": 2.6,
+      "mean": 2.2
+    },
+    "pose_ms": {
+      "median": 0.2,
+      "p95": 58.0,
+      "mean": 12.9
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 27.3,
+      "mean": 4.0
+    },
+    "cpu_cores_busy": 7.49,
+    "rss_mb_before": 1038.1,
+    "rss_mb_after": 1061.5
+  },
+  "detector/seven": {
+    "frames": 150,
+    "people_seen_median": 7.0,
+    "fps": 19.3,
+    "total_ms": {
+      "median": 49.1,
+      "p95": 69.8,
+      "mean": 51.9
+    },
+    "inference_ms": {
+      "median": 49.0,
+      "p95": 69.7,
+      "mean": 51.9
+    },
+    "cpu_cores_busy": 9.58,
+    "rss_mb_before": 1138.8,
+    "rss_mb_after": 1138.8
+  },
+  "tracking/seven": {
+    "frames": 150,
+    "people_seen_median": 7.0,
+    "fps": 17.2,
+    "total_ms": {
+      "median": 53.2,
+      "p95": 78.2,
+      "mean": 58.0
+    },
+    "inference_ms": {
+      "median": 49.8,
+      "p95": 75.2,
+      "mean": 54.6
+    },
+    "tracking_ms": {
+      "median": 2.8,
+      "p95": 3.9,
+      "mean": 2.9
+    },
+    "pose_ms": {
+      "median": 0.3,
+      "p95": 0.5,
+      "mean": 0.3
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 9.04,
+    "rss_mb_before": 1138.8,
+    "rss_mb_after": 1138.8
+  },
+  "pose/seven": {
+    "frames": 150,
+    "people_seen_median": 7.0,
+    "fps": 15.1,
+    "total_ms": {
+      "median": 62.8,
+      "p95": 107.6,
+      "mean": 66.0
+    },
+    "inference_ms": {
+      "median": 38.2,
+      "p95": 56.8,
+      "mean": 41.2
+    },
+    "tracking_ms": {
+      "median": 1.9,
+      "p95": 2.4,
+      "mean": 2.0
+    },
+    "pose_ms": {
+      "median": 22.7,
+      "p95": 65.7,
+      "mean": 22.7
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 0.0,
+      "mean": 0.0
+    },
+    "cpu_cores_busy": 6.44,
+    "rss_mb_before": 1138.8,
+    "rss_mb_after": 1145.6
+  },
+  "identity/seven": {
+    "frames": 150,
+    "people_seen_median": 7.0,
+    "fps": 14.5,
+    "total_ms": {
+      "median": 64.2,
+      "p95": 121.7,
+      "mean": 68.9
+    },
+    "inference_ms": {
+      "median": 39.2,
+      "p95": 56.6,
+      "mean": 42.1
+    },
+    "tracking_ms": {
+      "median": 2.0,
+      "p95": 2.2,
+      "mean": 2.0
+    },
+    "pose_ms": {
+      "median": 23.6,
+      "p95": 65.3,
+      "mean": 22.9
+    },
+    "face_ms": {
+      "median": 0.0,
+      "p95": 10.7,
+      "mean": 1.7
+    },
+    "cpu_cores_busy": 6.49,
+    "rss_mb_before": 1145.6,
+    "rss_mb_after": 1146.8
+  },
+  "app": {
+    "nobody": {
+      "frames": 150,
+      "fps": 17.3,
+      "round_trip_ms": {
+        "median": 49.3,
+        "p95": 71.4,
+        "mean": 57.4
+      },
+      "reply_bytes_median": 649.0,
+      "cpu_cores_busy": 8.0,
+      "rss_mb_before": 1161.4,
+      "rss_mb_after": 1310.3,
+      "database_writes": 5,
+      "database_writes_per_minute_watched": 20.0,
+      "human": {
+        "pose": "loaded",
+        "faces": "loaded"
+      }
+    },
+    "one": {
+      "frames": 150,
+      "fps": 17.1,
+      "round_trip_ms": {
+        "median": 51.1,
+        "p95": 90.6,
+        "mean": 58.1
+      },
+      "reply_bytes_median": 1252.0,
+      "cpu_cores_busy": 7.92,
+      "rss_mb_before": 1310.3,
+      "rss_mb_after": 1350.5,
+      "database_writes": 11,
+      "database_writes_per_minute_watched": 44.0,
+      "human": {
+        "pose": "loaded",
+        "faces": "loaded"
+      }
+    },
+    "two": {
+      "frames": 150,
+      "fps": 15.8,
+      "round_trip_ms": {
+        "median": 51.3,
+        "p95": 104.8,
+        "mean": 62.9
+      },
+      "reply_bytes_median": 2024.0,
+      "cpu_cores_busy": 6.76,
+      "rss_mb_before": 1350.5,
+      "rss_mb_after": 1514.3,
+      "database_writes": 9,
+      "database_writes_per_minute_watched": 36.0,
+      "human": {
+        "pose": "loaded",
+        "faces": "loaded"
+      }
+    },
+    "seven": {
+      "frames": 150,
+      "fps": 13.2,
+      "round_trip_ms": {
+        "median": 65.8,
+        "p95": 123.3,
+        "mean": 74.9
+      },
+      "reply_bytes_median": 4522.0,
+      "cpu_cores_busy": 5.89,
+      "rss_mb_before": 1514.3,
+      "rss_mb_after": 1600.4,
+      "database_writes": 9,
+      "database_writes_per_minute_watched": 36.0,
+      "human": {
+        "pose": "loaded",
+        "faces": "loaded"
+      }
+    }
+  },
+  "load_at_end": "7.42 7.11 8.02",
+  "peak_rss_mb": 1599.5
+}

@@ -1,0 +1,152 @@
+{
+  "frames": 20442,
+  "frames_a_second": 11.7,
+  "pauses": 5,
+  "round_trip_ms": {
+    "median": 76.0,
+    "mean": 83.0,
+    "p95": 132.7,
+    "max": 614.5
+  },
+  "inference_ms": {
+    "median": 60.7,
+    "mean": 63.7,
+    "p95": 94.5,
+    "max": 188.4
+  },
+  "people_detected": {
+    "0": 1710,
+    "1": 9653,
+    "2": 6677,
+    "3": 1021,
+    "4": 877,
+    "5": 280,
+    "6": 119,
+    "7": 105
+  },
+  "people_followed": {
+    "0": 3222,
+    "1": 8235,
+    "2": 5971,
+    "3": 1131,
+    "4": 611,
+    "5": 569,
+    "6": 463,
+    "7": 200,
+    "8": 40
+  },
+  "server_rss_mb": [
+    148.3,
+    558.1,
+    559.9,
+    561.5,
+    562.3,
+    644.9,
+    646.4,
+    650.5,
+    655.2,
+    655.9,
+    656.6,
+    656.6,
+    656.6,
+    656.7,
+    656.7,
+    656.9,
+    657.3,
+    657.8,
+    658.1,
+    658.1,
+    658.2,
+    658.2,
+    658.2,
+    658.9,
+    658.9,
+    658.9,
+    658.9,
+    659.6,
+    659.6,
+    659.6,
+    659.6,
+    659.7,
+    659.7,
+    659.7,
+    660.0,
+    660.0,
+    660.5,
+    660.6,
+    660.6,
+    660.6,
+    660.8,
+    660.8,
+    660.8,
+    660.8,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    661.4,
+    663.9,
+    663.9,
+    663.9,
+    663.9,
+    663.9,
+    663.9,
+    663.9
+  ],
+  "server_cpu_cores": {
+    "median": 7.2,
+    "mean": 6.9,
+    "p95": 7.7,
+    "max": 7.9
+  },
+  "load_at_start": [
+    1.0,
+    2.6,
+    5.0
+  ],
+  "load_at_end": [
+    9.2,
+    8.4,
+    7.5
+  ],
+  "history": {
+    "intervals": 531,
+    "gaps": 5,
+    "overlapping_intervals": 0,
+    "intervals_outside_their_segment": 0,
+    "intervals_during_pauses": 0,
+    "events": 684,
+    "segments": 402,
+    "database_mb": 0.54,
+    "summary_room": {
+      "occupied_seconds": 1509.9,
+      "empty_seconds": 131.8,
+      "uncertain_seconds": 102.4,
+      "unavailable_seconds": 0.0,
+      "paused_seconds": 45.7,
+      "covered_seconds": 1744.2,
+      "gaps": 5
+    },
+    "summary_people": [
+      {
+        "person_id": null,
+        "name": null,
+        "seconds": {
+          "sitting": 145.2,
+          "standing": 347.9,
+          "walking": 302.4,
+          "bending": 0.0,
+          "lying": 29.4,
+          "unknown": 1812.9
+        },
+        "observed_seconds": 2637.8
+      }
+    ]
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "clips_selected": 21,
+  "people": [
+    "Subject_1",
+    "Subject_2",
+    "stage2_mixkit_12837",
+    "stage2_mixkit_15774",
+    "stage2_mixkit_250",
+    "stage2_mixkit_31399",
+    "stage2_mixkit_31414",
+    "stage2_mixkit_3207",
+    "stage2_mixkit_42972",
+    "stage2_mixkit_42981",
+    "stage2_mixkit_48733",
+    "stage2_mixkit_50754"
+  ],
+  "rooms_created": 3,
+  "consent_gate_http422": true,
+  "duplicate_detected": true,
+  "ai_suggestions": {
+    "generated": 3,
+    "auto_promoted_to_ground_truth": 0,
+    "accepted_provenance": "ai_corrected"
+  },
+  "split_and_leakage": {
+    "ok": true,
+    "split_counts": {
+      "unassigned": 0,
+      "train": 7,
+      "dev": 5,
+      "val": 2,
+      "test_sealed": 7
+    },
+    "warnings": [
+      "1 room(s) appear in more than one split. Record in separate rooms for strict room-independent evaluation."
+    ],
+    "sealed_locked_across_resplit": true
+  },
+  "coverage": {
+    "total_recordings": 21,
+    "participant_count": 12,
+    "room_count": 3,
+    "total_duration_s": 230.2,
+    "labelled_duration_s": 177.9,
+    "missing_scenarios_count": 15,
+    "training_ready": true,
+    "evaluation_ready": false,
+    "training_blockers": []
+  },
+  "workflow_next_action": {
+    "title": "Add consenting participants",
+    "href": "/people"
+  },
+  "labels_csv_rows": 29,
+  "export_zip_entries": [
+    "annotations.json",
+    "manifest.json"
+  ],
+  "persisted_across_restart": true,
+  "training": {
+    "version_id": "posture-20261222-014308-1ec09e",
+    "active_after_train": "posture-20261222-014308-1ec09e",
+    "selected_model": "extratrees_v2",
+    "feature_version": 2,
+    "samples": 466,
+    "groups": 10,
+    "sealed_recordings_excluded": true,
+    "gates_passed": true,
+    "gate_checks": [
+      {
+        "name": "leakage_check",
+        "passed": true,
+        "detail": "Dataset passed leakage & consent checks"
+      },
+      {
+        "name": "min_groups",
+        "passed": true,
+        "detail": "10 participant group(s) used in CV"
+      },
+      {
+        "name": "min_classes",
+        "passed": true,
+        "detail": "2 posture classes present"
+      },
+      {
+        "name": "accuracy_when_known",
+        "passed": true,
+        "detail": "0.712 (floor 0.70)"
+      },
+      {
+        "name": "unknown_rate",
+        "passed": true,
+        "detail": "0.000 (ceiling 0.45)"
+      },
+      {
+        "name": "non_regression_macro_f1",
+        "passed": true,
+        "detail": "No prior active macro F1 recorded for comparison"
+      }
+    ],
+    "rules_macro_f1": 0.4511,
+    "models": {
+      "rf_v1": {
+        "hybrid_macro_f1": 0.6754,
+        "conditional_accuracy": 0.6996,
+        "accuracy_when_known": 0.6781,
+        "unknown": 0.0,
+        "ece_before": 0.144,
+        "ece_after": 0.1263,
+        "temperature": 2.0
+      },
+      "rf_v2": {
+        "hybrid_macro_f1": 0.6563,
+        "conditional_accuracy": 0.633,
+        "accuracy_when_known": 0.6609,
+        "unknown": 0.0,
+        "ece_before": 0.1341,
+        "ece_after": 0.0643,
+        "temperature": 2.0
+      },
+      "extratrees_v2": {
+        "hybrid_macro_f1": 0.7124,
+        "conditional_accuracy": 0.7403,
+        "accuracy_when_known": 0.7124,
+        "unknown": 0.0,
+        "ece_before": 0.0944,
+        "ece_after": 0.0872,
+        "temperature": 1.25
+      },
+      "hgb_v2": {
+        "hybrid_macro_f1": 0.6558,
+        "conditional_accuracy": 0.6438,
+        "accuracy_when_known": 0.6587,
+        "unknown": 0.0064,
+        "ece_before": 0.3539,
+        "ece_after": 0.331,
+        "temperature": 2.0
+      }
+    }
+  },
+  "deletion_impact": {
+    "deleted_recording_id": "0a02fa7c6149457b",
+    "flagged_models": 1,
+    "retrain_recommended": true
+  },
+  "rollback_restored_builtin": true,
+  "human_py_split_own": {
+    "ok": true,
+    "posture_macro_f1": 0.571,
+    "presence": null,
+    "classes": {}
+  },
+  "websocket_e2e_two_person": {
+    "always": {
+      "schedule": "always",
+      "frames": 99,
+      "fps": 10.65,
+      "p50_ms": 84.9,
+      "p95_ms": 126.0,
+      "detector_runs": 99,
+      "detector_freq": 1.0,
+      "predicted_only_frames": 0,
+      "history_segments": 3,
+      "history_events": 10
+    },
+    "uncertainty": {
+      "schedule": "uncertainty",
+      "frames": 99,
+      "fps": 10.74,
+      "p50_ms": 103.4,
+      "p95_ms": 202.2,
+      "detector_runs": 69,
+      "detector_freq": 0.697,
+      "predicted_only_frames": 30,
+      "history_segments": 3,
+      "history_events": 10
+    }
+  }
+}

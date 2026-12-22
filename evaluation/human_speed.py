@@ -1,6 +1,11 @@
 """How fast following people is, part by part, with no one, one, two and several people in view.
 
-  LD_LIBRARY_PATH=... uv run python evaluation/human_speed.py FOOTAGE --out human_speed.json
+  uv run python evaluation/human_speed.py FOOTAGE --out human_speed.json \
+      [--detector yolox_tiny@416] [--override module.NAME=json] [--threads 4]
+
+`--detector` and `--override` select another configuration for the parts, as in human.py:
+Phase 9A's is `--detector yolox_tiny@416` with the overrides of experiment `a0-phase9a`
+(PHASE_9A_1.md). `--app` always runs the backend's own default detector.
 
 FOOTAGE as for human.py. Each configuration adds one part to the one before:
 
@@ -14,7 +19,8 @@ The complete application, with JPEG frames over the WebSocket, names and history
 measured by `--app`, which runs the backend in this process (it needs the backend installed,
 which `uv run --project ../backend` provides).
 
-Frames are the size the dashboard sends (640 pixels along the longer side), decoded before
+Frames are 640 pixels along the longer side, so that runs compare with earlier ones (since
+Phase 9B the dashboard sends 1280, for the sake of small faces), decoded before
 timing, at most --frames of them from each footage, sent one after another as fast as each is
 answered. Times are milliseconds of wall-clock time. The machine is shared: the load average
 when each run started and ended is recorded beside the numbers.
@@ -31,12 +37,13 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from human import _override
 
 from cvpipeline.device import video_images
 from cvpipeline.faces import FaceReader
 from cvpipeline.pose import PoseEstimator
 from cvpipeline.room import Room
-from cvpipeline.scene import DEFAULT_DETECTOR, Scene, SceneDetector
+from cvpipeline.scene import DEFAULT_DETECTOR, DETECTORS, Scene, SceneDetector
 
 LONGEST = 640
 CONFIGURATIONS = ("detector", "tracking", "pose", "identity")
@@ -224,14 +231,21 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--frames", type=int, default=150)
     parser.add_argument("--app", action="store_true", help="also the complete application")
+    parser.add_argument("--detector", default=f"{DEFAULT_DETECTOR}@{DETECTORS[DEFAULT_DETECTOR]}")
+    parser.add_argument("--override", action="append", default=[], help="module.NAME=json")
+    parser.add_argument("--threads", type=int, help="OpenCV's threads; all if unset")
     args = parser.parse_args()
+    if args.threads:
+        cv2.setNumThreads(args.threads)
+    model, _, size = args.detector.partition("@")
     found = {
         "load_at_start": _load(),
-        "detector": DEFAULT_DETECTOR,
-        "threads": os.environ.get("OMP_NUM_THREADS"),
+        "detector": args.detector,
+        "overrides": dict(_override(text) for text in args.override),
+        "threads": args.threads,
     }
     sets = footage(args.footage, args.frames)
-    detector = SceneDetector(DEFAULT_DETECTOR)
+    detector = SceneDetector(model, int(size) if size else None)
     poses, faces = PoseEstimator(warm=2), FaceReader()
     for name, frames in sets.items():
         measure(detector, poses, faces, "pose", frames[:5])  # warm up

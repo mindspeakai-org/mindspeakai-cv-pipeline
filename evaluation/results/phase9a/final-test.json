@@ -1,0 +1,5633 @@
+{
+  "rate": 10.0,
+  "detector": "yolox_tiny",
+  "split": "test",
+  "load_at_start": "3.45 7.31 7.32",
+  "tracking": {
+    "clips": {
+      "caviar_Browse_WhileWaiting1.mpg": {
+        "frames": 317,
+        "tracks": {
+          "people": 0,
+          "tracks": 0,
+          "real_boxes": 0,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "id_switches": 0,
+          "fragmentations": 0,
+          "recovered_same_id": 0,
+          "recoveries": 0,
+          "precision": null,
+          "recall": null,
+          "mota": null,
+          "idf1": null,
+          "idtp": 0,
+          "mostly_tracked": 0,
+          "mostly_lost": 0,
+          "false_tracks": 0,
+          "hota": 0.0,
+          "_sums": {
+            "real_total": 0,
+            "found_total": 0
+          }
+        },
+        "detections": {
+          "tp": 0,
+          "fp": 28,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "count_right": 289,
+          "frames": 317
+        },
+        "predicted_boxes": {
+          "on_small_people": 24,
+          "wrong": 27
+        },
+        "occupancy": {
+          "frames": 317,
+          "uncertain": 50,
+          "anyone_present": 314,
+          "anyone_room_right": 52,
+          "anyone_room_false_occupied": 0,
+          "anyone_room_false_empty": 215,
+          "anyone_baseline_right": 38,
+          "anyone_baseline_false_occupied": 1,
+          "anyone_baseline_false_empty": 278,
+          "tall_present": 0,
+          "tall_room_right": 215,
+          "tall_room_false_occupied": 52,
+          "tall_room_false_empty": 0,
+          "tall_baseline_right": 280,
+          "tall_baseline_false_occupied": 37,
+          "tall_baseline_false_empty": 0,
+          "count_right": 3,
+          "baseline_count_right": 12
+        }
+      },
+      "caviar_LeftBag_AtChair.mpg": {
+        "frames": 446,
+        "tracks": {
+          "people": 2,
+          "tracks": 3,
+          "real_boxes": 32,
+          "tp": 16,
+          "fp": 3,
+          "fn": 16,
+          "id_switches": 0,
+          "fragmentations": 2,
+          "recovered_same_id": 2,
+          "recoveries": 2,
+          "precision": 0.842,
+          "recall": 0.5,
+          "mota": 0.406,
+          "idf1": 0.627,
+          "idtp": 16,
+          "mostly_tracked": 0,
+          "mostly_lost": 0,
+          "false_tracks": 1,
+          "hota": 0.495,
+          "_sums": {
+            "real_total": 32,
+            "found_total": 19
+          }
+        },
+        "detections": {
+          "tp": 13,
+          "fp": 23,
+          "fn": 19,
+          "precision": 0.361,
+          "recall": 0.406,
+          "count_right": 407,
+          "frames": 446
+        },
+        "predicted_boxes": {
+          "wrong": 213,
+          "on_small_people": 63,
+          "right": 12
+        },
+        "occupancy": {
+          "frames": 446,
+          "uncertain": 4,
+          "anyone_present": 446,
+          "anyone_room_right": 304,
+          "anyone_room_false_occupied": 0,
+          "anyone_room_false_empty": 138,
+          "anyone_baseline_right": 109,
+          "anyone_baseline_false_occupied": 0,
+          "anyone_baseline_false_empty": 337,
+          "tall_present": 32,
+          "tall_room_right": 168,
+          "tall_room_false_occupied": 274,
+          "tall_room_false_empty": 0,
+          "tall_baseline_right": 335,
+          "tall_baseline_false_occupied": 94,
+          "tall_baseline_false_empty": 17,
+          "count_right": 135,
+          "baseline_count_right": 46
+        }
+      },
+      "caviar_Meet_WalkTogether1.mpg": {
+        "frames": 283,
+        "tracks": {
+          "people": 1,
+          "tracks": 1,
+          "real_boxes": 5,
+          "tp": 2,
+          "fp": 0,
+          "fn": 3,
+          "id_switches": 0,
+          "fragmentations": 0,
+          "recovered_same_id": 0,
+          "recoveries": 0,
+          "precision": 1.0,
+          "recall": 0.4,
+          "mota": 0.4,
+          "idf1": 0.571,
+          "idtp": 2,
+          "mostly_tracked": 0,
+          "mostly_lost": 0,
+          "false_tracks": 0,
+          "hota": 0.388,
+          "_sums": {
+            "real_total": 5,
+            "found_total": 2
+          }
+        },
+        "detections": {
+          "tp": 3,
+          "fp": 11,
+          "fn": 2,
+          "precision": 0.214,
+          "recall": 0.6,
+          "count_right": 272,
+          "frames": 283
+        },
+        "predicted_boxes": {
+          "on_small_people": 28,
+          "wrong": 39
+        },
+        "occupancy": {
+          "frames": 283,
+          "uncertain": 50,
+          "anyone_present": 185,
+          "anyone_room_right": 146,
+          "anyone_room_false_occupied": 2,
+          "anyone_room_false_empty": 85,
+          "anyone_baseline_right": 129,
+          "anyone_baseline_false_occupied": 5,
+          "anyone_baseline_false_empty": 149,
+          "tall_present": 5,
+          "tall_room_right": 130,
+          "tall_room_false_occupied": 100,
+          "tall_room_false_empty": 3,
+          "tall_baseline_right": 243,
+          "tall_baseline_false_occupied": 38,
+          "tall_baseline_false_empty": 2,
+          "count_right": 105,
+          "baseline_count_right": 95
+        }
+      },
+      "caviar_OneLeaveShopReenter1cor.mpg": {
+        "frames": 156,
+        "tracks": {
+          "people": 2,
+          "tracks": 3,
+          "real_boxes": 159,
+          "tp": 147,
+          "fp": 142,
+          "fn": 12,
+          "id_switches": 0,
+          "fragmentations": 0,
+          "recovered_same_id": 0,
+          "recoveries": 0,
+          "precision": 0.509,
+          "recall": 0.925,
+          "mota": 0.031,
+          "idf1": 0.656,
+          "idtp": 147,
+          "mostly_tracked": 2,
+          "mostly_lost": 0,
+          "false_tracks": 1,
+          "hota": 0.616,
+          "_sums": {
+            "real_total": 159,
+            "found_total": 289
+          }
+        },
+        "detections": {
+          "tp": 154,
+          "fp": 145,
+          "fn": 5,
+          "precision": 0.515,
+          "recall": 0.969,
+          "count_right": 14,
+          "frames": 156
+        },
+        "predicted_boxes": {
+          "wrong": 51
+        },
+        "occupancy": {
+          "frames": 156,
+          "uncertain": 14,
+          "anyone_present": 114,
+          "anyone_room_right": 114,
+          "anyone_room_false_occupied": 28,
+          "anyone_room_false_empty": 0,
+          "anyone_baseline_right": 124,
+          "anyone_baseline_false_occupied": 31,
+          "anyone_baseline_false_empty": 1,
+          "tall_present": 114,
+          "tall_room_right": 114,
+          "tall_room_false_occupied": 28,
+          "tall_room_false_empty": 0,
+          "tall_baseline_right": 124,
+          "tall_baseline_false_occupied": 31,
+          "tall_baseline_false_empty": 1,
+          "count_right": 26,
+          "baseline_count_right": 18
+        }
+      },
+      "caviar_OneStopEnter1cor.mpg": {
+        "frames": 600,
+        "tracks": {
+          "people": 7,
+          "tracks": 5,
+          "real_boxes": 648,
+          "tp": 599,
+          "fp": 1,
+          "fn": 49,
+          "id_switches": 0,
+          "fragmentations": 0,
+          "recovered_same_id": 0,
+          "recoveries": 0,
+          "precision": 0.998,
+          "recall": 0.924,
+          "mota": 0.923,
+          "idf1": 0.96,
+          "idtp": 599,
+          "mostly_tracked": 5,
+          "mostly_lost": 2,
+          "false_tracks": 0,
+          "hota": 0.865,
+          "_sums": {
+            "real_total": 648,
+            "found_total": 600
+          }
+        },
+        "detections": {
+          "tp": 614,
+          "fp": 7,
+          "fn": 34,
+          "precision": 0.989,
+          "recall": 0.948,
+          "count_right": 562,
+          "frames": 600
+        },
+        "predicted_boxes": {
+          "on_small_people": 9,
+          "wrong": 202,
+          "right": 4
+        },
+        "occupancy": {
+          "frames": 600,
+          "uncertain": 4,
+          "anyone_present": 600,
+          "anyone_room_right": 534,
+          "anyone_room_false_occupied": 0,
+          "anyone_room_false_empty": 62,
+          "anyone_baseline_right": 487,
+          "anyone_baseline_false_occupied": 0,
+          "anyone_baseline_false_empty": 113,
+          "tall_present": 445,
+          "tall_room_right": 503,
+          "tall_room_false_occupied": 93,
+          "tall_room_false_empty": 0,
+          "tall_baseline_right": 548,
+          "tall_baseline_false_occupied": 47,
+          "tall_baseline_false_empty": 5,
+          "count_right": 424,
+          "baseline_count_right": 377
+        }
+      }
+    },
+    "total": {
+      "tracks": {
+        "people": 12,
+        "tracks": 12,
+        "real_boxes": 844,
+        "tp": 764,
+        "fp": 146,
+        "fn": 80,
+        "id_switches": 0,
+        "fragmentations": 2,
+        "recovered_same_id": 2,
+        "recoveries": 2,
+        "idtp": 764,
+        "mostly_tracked": 7,
+        "mostly_lost": 2,
+        "false_tracks": 2,
+        "real_total": 844,
+        "found_total": 910,
+        "precision": 0.84,
+        "recall": 0.905,
+        "mota": 0.732,
+        "idf1": 0.871
+      },
+      "detections": {
+        "tp": 784,
+        "fp": 214,
+        "fn": 60,
+        "count_right": 1544,
+        "frames": 1802,
+        "precision": 0.786,
+        "recall": 0.929
+      },
+      "occupancy": {
+        "frames": 1802,
+        "uncertain": 122,
+        "anyone_present": 1659,
+        "anyone_room_right": 1150,
+        "anyone_room_false_occupied": 30,
+        "anyone_room_false_empty": 500,
+        "anyone_baseline_right": 887,
+        "anyone_baseline_false_occupied": 37,
+        "anyone_baseline_false_empty": 878,
+        "tall_present": 596,
+        "tall_room_right": 1130,
+        "tall_room_false_occupied": 547,
+        "tall_room_false_empty": 3,
+        "tall_baseline_right": 1530,
+        "tall_baseline_false_occupied": 247,
+        "tall_baseline_false_empty": 25,
+        "count_right": 693,
+        "baseline_count_right": 548,
+        "anyone_room_accuracy": 0.638,
+        "anyone_baseline_accuracy": 0.492,
+        "tall_room_accuracy": 0.627,
+        "tall_baseline_accuracy": 0.849,
+        "count_accuracy": 0.385,
+        "baseline_count_accuracy": 0.304
+      }
+    }
+  },
+  "posture": {
+    "clips": {
+      "gmdcsa24/Subject_3/ADL/01": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.403,
+          "sitting>sitting": 7.210999999999996
+        },
+        "durations": {
+          "sitting": {
+            "real": 8.0,
+            "counted": 7.8,
+            "right": 7.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.82,
+          "labelled_seconds": 8.016,
+          "found_seconds": 7.614,
+          "history_found_seconds": 8.016,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/02": {
+        "confusion": {},
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.204
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/03": {
+        "confusion": {
+          "lying>nobody": 0.402,
+          "sitting>sitting": 3.2850000000000006,
+          "walking>standing": 0.503
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.27,
+            "counted": 3.27,
+            "right": 3.27,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.49,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0.49,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "lying": {
+            "real": 0.36,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.921,
+          "labelled_seconds": 4.19,
+          "found_seconds": 3.788,
+          "history_found_seconds": 3.989,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/04": {
+        "confusion": {},
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.116
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/05": {
+        "confusion": {},
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.202
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/06": {
+        "confusion": {
+          "sitting>sitting": 0.8039999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0.87,
+            "counted": 0.87,
+            "right": 0.87,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.603,
+          "history_extra_seconds": 1.106,
+          "clip_seconds": 9.012,
+          "labelled_seconds": 0.804,
+          "found_seconds": 0.804,
+          "history_found_seconds": 0.804,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/07": {
+        "confusion": {
+          "standing>sitting": 0.502
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0.33,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0.52,
+            "counted": 0.19,
+            "right": 0.19,
+            "delays": [
+              0.33
+            ]
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 3.412,
+          "labelled_seconds": 0.502,
+          "found_seconds": 0.502,
+          "history_found_seconds": 0.502,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/08": {
+        "confusion": {
+          "lying>lying": 0.30200000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0.28,
+            "counted": 0.28,
+            "right": 0.28,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.929,
+          "labelled_seconds": 0.302,
+          "found_seconds": 0.302,
+          "history_found_seconds": 0.302,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/09": {
+        "confusion": {
+          "sitting>lying": 1.408,
+          "sitting>sitting": 2.111,
+          "standing>unknown": 0.201,
+          "standing>sitting": 0.603
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.5,
+            "counted": 3.19,
+            "right": 2.68,
+            "delays": [
+              0.82
+            ]
+          },
+          "standing": {
+            "real": 0.8,
+            "counted": 0.3,
+            "right": 0.3,
+            "delays": [
+              0.5
+            ]
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0.82,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 1.105,
+          "history_extra_seconds": 4.391,
+          "clip_seconds": 7.809,
+          "labelled_seconds": 4.323,
+          "found_seconds": 4.323,
+          "history_found_seconds": 4.323,
+          "extra_labelled_seconds": 0.301
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/10": {
+        "confusion": {
+          "standing>standing": 9.617999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 9.62,
+            "counted": 9.62,
+            "right": 9.62,
+            "delays": [
+              0.0
+            ]
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 6.97,
+          "history_extra_seconds": 12.4,
+          "clip_seconds": 12.5,
+          "labelled_seconds": 9.618,
+          "found_seconds": 9.618,
+          "history_found_seconds": 9.618,
+          "extra_labelled_seconds": 6.501
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/11": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.401,
+          "walking>walking": 1.9080000000000004
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 2.7,
+            "counted": 2.5,
+            "right": 2.5,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 1.205,
+          "history_extra_seconds": 1.406,
+          "clip_seconds": 12.115,
+          "labelled_seconds": 2.711,
+          "found_seconds": 2.309,
+          "history_found_seconds": 2.711,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/12": {
+        "confusion": {
+          "sitting>sitting": 3.4019999999999997,
+          "walking>sitting": 0.2,
+          "walking>standing": 0.6000000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.33,
+            "counted": 3.33,
+            "right": 3.33,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.8,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0.8,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.707,
+          "labelled_seconds": 4.202,
+          "found_seconds": 4.202,
+          "history_found_seconds": 4.202,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/13": {
+        "confusion": {
+          "sitting>unknown": 1.4620000000000002,
+          "sitting>sitting": 4.321
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.74,
+            "counted": 4.94,
+            "right": 4.94,
+            "delays": [
+              0.8
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.609,
+          "labelled_seconds": 5.783,
+          "found_seconds": 5.783,
+          "history_found_seconds": 5.783,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/14": {
+        "confusion": {
+          "sitting>unknown": 5.533000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.51,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.832,
+          "labelled_seconds": 5.533,
+          "found_seconds": 5.533,
+          "history_found_seconds": 5.533,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/15": {
+        "confusion": {
+          "sitting>nobody": 3.8660000000000014,
+          "sitting>sitting": 3.199000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 7.0,
+            "counted": 6.73,
+            "right": 6.73,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 7.632,
+          "labelled_seconds": 7.065,
+          "found_seconds": 3.199,
+          "history_found_seconds": 7.065,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/16": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 9.219
+        },
+        "durations": {
+          "sitting": {
+            "real": 10.0,
+            "counted": 9.8,
+            "right": 9.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.324,
+          "labelled_seconds": 10.023,
+          "found_seconds": 9.621,
+          "history_found_seconds": 10.023,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/17": {
+        "confusion": {
+          "sitting>nobody": 0.467,
+          "sitting>unknown": 0.466,
+          "sitting>sitting": 11.13
+        },
+        "durations": {
+          "sitting": {
+            "real": 12.0,
+            "counted": 11.73,
+            "right": 11.73,
+            "delays": [
+              0.0,
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 12.163,
+          "labelled_seconds": 12.063,
+          "found_seconds": 11.596,
+          "history_found_seconds": 12.063,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/18": {
+        "confusion": {
+          "walking>nobody": 0.466,
+          "walking>unknown": 0.067,
+          "sitting>standing": 0.2,
+          "sitting>sitting": 8.924000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 9.1,
+            "counted": 9.1,
+            "right": 9.1,
+            "delays": [
+              0.0,
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.23,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0.5,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 11.155,
+          "labelled_seconds": 9.657,
+          "found_seconds": 9.191,
+          "history_found_seconds": 9.657,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/19": {
+        "confusion": {
+          "walking>unknown": 0.8640000000000001,
+          "walking>bending": 0.399
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.33,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.547,
+          "labelled_seconds": 1.263,
+          "found_seconds": 1.263,
+          "history_found_seconds": 1.263,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/20": {
+        "confusion": {
+          "sitting>nobody": 0.466,
+          "sitting>unknown": 0.4,
+          "sitting>sitting": 8.194000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 9.0,
+            "counted": 8.73,
+            "right": 8.73,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.427,
+          "labelled_seconds": 9.06,
+          "found_seconds": 8.594,
+          "history_found_seconds": 9.06,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/ADL/21": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.403,
+          "sitting>sitting": 9.219
+        },
+        "durations": {
+          "sitting": {
+            "real": 10.0,
+            "counted": 9.8,
+            "right": 9.8,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.225,
+          "labelled_seconds": 10.024,
+          "found_seconds": 9.622,
+          "history_found_seconds": 10.024,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/ADL/22": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.403,
+          "sitting>sitting": 8.214999999999996
+        },
+        "durations": {
+          "sitting": {
+            "real": 9.0,
+            "counted": 8.8,
+            "right": 8.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.523,
+          "labelled_seconds": 9.02,
+          "found_seconds": 8.618,
+          "history_found_seconds": 9.02,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/01": {
+        "confusion": {
+          "floor>nobody": 1.204
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.26,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 3.809,
+          "labelled_seconds": 1.204,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/02": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.401,
+          "walking>walking": 0.503,
+          "standing>walking": 0.602,
+          "standing>standing": 0.30200000000000005,
+          "floor>standing": 0.30100000000000005,
+          "floor>lying": 1.306
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0.9,
+            "counted": 0.89,
+            "right": 0.89,
+            "delays": [
+              0.01
+            ]
+          },
+          "walking": {
+            "real": 1.3,
+            "counted": 1.1,
+            "right": 1.1,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.64,
+            "counted": 1.64,
+            "right": 1.64,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.628,
+          "labelled_seconds": 3.817,
+          "found_seconds": 3.415,
+          "history_found_seconds": 3.817,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/03": {
+        "confusion": {
+          "standing>nobody": 0.403,
+          "standing>unknown": 0.402,
+          "standing>standing": 0.604,
+          "floor>nobody": 0.9049999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.34,
+            "counted": 1.14,
+            "right": 1.14,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0.91,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.601,
+          "labelled_seconds": 2.314,
+          "found_seconds": 1.006,
+          "history_found_seconds": 1.409,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/04": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.402,
+          "walking>walking": 0.401,
+          "floor>nobody": 2.1090000000000004
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.2,
+            "counted": 1.0,
+            "right": 1.0,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.12,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.524,
+          "labelled_seconds": 3.314,
+          "found_seconds": 0.803,
+          "history_found_seconds": 1.205,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/05": {
+        "confusion": {
+          "standing>nobody": 0.402,
+          "standing>unknown": 0.402,
+          "standing>standing": 2.2110000000000003,
+          "floor>nobody": 4.79
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 3.0,
+            "counted": 2.8,
+            "right": 2.8,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 4.78,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.116,
+          "labelled_seconds": 7.805,
+          "found_seconds": 2.613,
+          "history_found_seconds": 3.015,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/06": {
+        "confusion": {
+          "floor>nobody": 3.312000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.3,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.62,
+          "labelled_seconds": 3.312,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/07": {
+        "confusion": {
+          "standing>nobody": 0.403,
+          "standing>unknown": 0.402,
+          "standing>standing": 0.202,
+          "floor>nobody": 5.098999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.0,
+            "counted": 0.8,
+            "right": 0.8,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 5.14,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.025,
+          "labelled_seconds": 6.106,
+          "found_seconds": 0.604,
+          "history_found_seconds": 1.007,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/08": {
+        "confusion": {
+          "floor>nobody": 3.4069999999999996
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.39,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.403,
+          "labelled_seconds": 3.407,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/09": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.401,
+          "sitting>sitting": 2.6100000000000008,
+          "floor>sitting": 1.104
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.4,
+            "counted": 4.32,
+            "right": 3.2,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.12,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.224,
+          "labelled_seconds": 4.517,
+          "found_seconds": 4.115,
+          "history_found_seconds": 4.517,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/10": {
+        "confusion": {
+          "floor>nobody": 1.104,
+          "floor>lying": 0.201
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.33,
+            "counted": 0.74,
+            "right": 0.74,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.419,
+          "labelled_seconds": 1.305,
+          "found_seconds": 0.201,
+          "history_found_seconds": 0.703,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/11": {
+        "confusion": {
+          "standing>nobody": 0.402,
+          "standing>unknown": 0.402,
+          "standing>standing": 1.9100000000000001,
+          "floor>nobody": 0.8039999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 2.65,
+            "counted": 2.45,
+            "right": 2.45,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0.87,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.012,
+          "labelled_seconds": 3.518,
+          "found_seconds": 2.312,
+          "history_found_seconds": 2.714,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/12": {
+        "confusion": {},
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.323
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/13": {
+        "confusion": {
+          "sitting>nobody": 0.401,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 0.401,
+          "floor>sitting": 0.401,
+          "floor>lying": 1.004
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.17,
+            "counted": 0.97,
+            "right": 0.97,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.43,
+            "counted": 1.43,
+            "right": 1.43,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.115,
+          "labelled_seconds": 2.609,
+          "found_seconds": 2.208,
+          "history_found_seconds": 2.609,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/14": {
+        "confusion": {
+          "walking>nobody": 1.006,
+          "walking>unknown": 0.402,
+          "walking>walking": 3.2190000000000007,
+          "standing>walking": 0.201,
+          "standing>standing": 3.2860000000000005,
+          "floor>standing": 1.677
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 3.5,
+            "counted": 5.62,
+            "right": 3.5,
+            "delays": [
+              0.0
+            ]
+          },
+          "walking": {
+            "real": 4.6,
+            "counted": 3.42,
+            "right": 3.42,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.201,
+          "history_extra_seconds": 0.604,
+          "clip_seconds": 12.305,
+          "labelled_seconds": 9.791,
+          "found_seconds": 8.785,
+          "history_found_seconds": 9.187,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_3/Fall/15": {
+        "confusion": {
+          "standing>nobody": 0.465,
+          "standing>unknown": 0.466,
+          "standing>standing": 0.9300000000000002,
+          "floor>nobody": 0.731
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.8,
+            "counted": 1.53,
+            "right": 1.53,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.617,
+          "labelled_seconds": 2.592,
+          "found_seconds": 1.396,
+          "history_found_seconds": 1.861,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/16": {
+        "confusion": {
+          "walking>nobody": 0.401,
+          "walking>unknown": 0.935,
+          "walking>walking": 0.401,
+          "floor>nobody": 2.3039999999999994
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.7,
+            "counted": 0.96,
+            "right": 0.96,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.28,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.113,
+          "labelled_seconds": 4.041,
+          "found_seconds": 1.336,
+          "history_found_seconds": 1.737,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/17": {
+        "confusion": {
+          "sitting>nobody": 0.466,
+          "sitting>unknown": 0.465,
+          "sitting>sitting": 0.532,
+          "floor>nobody": 4.789000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.4,
+            "counted": 1.13,
+            "right": 1.13,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 4.85,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.547,
+          "labelled_seconds": 6.252,
+          "found_seconds": 0.997,
+          "history_found_seconds": 1.463,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/18": {
+        "confusion": {
+          "sitting>nobody": 0.4,
+          "sitting>unknown": 0.4,
+          "sitting>sitting": 1.6010000000000002,
+          "floor>nobody": 4.069
+        },
+        "durations": {
+          "sitting": {
+            "real": 2.36,
+            "counted": 2.16,
+            "right": 2.16,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 4.16,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 11.907,
+          "labelled_seconds": 6.47,
+          "found_seconds": 2.001,
+          "history_found_seconds": 2.401,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/19": {
+        "confusion": {
+          "standing>nobody": 0.465,
+          "standing>unknown": 0.465,
+          "standing>standing": 0.9970000000000001,
+          "floor>nobody": 0.9960000000000002
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.9,
+            "counted": 1.63,
+            "right": 1.63,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0.97,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.747,
+          "labelled_seconds": 2.923,
+          "found_seconds": 1.462,
+          "history_found_seconds": 1.927,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/20": {
+        "confusion": {
+          "walking>nobody": 0.465,
+          "walking>unknown": 0.465,
+          "walking>standing": 1.328,
+          "floor>standing": 0.7970000000000002,
+          "floor>lying": 1.1950000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 2.03,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 2.2,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.98,
+            "counted": 1.88,
+            "right": 1.88,
+            "delays": [
+              0.1
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.209,
+          "labelled_seconds": 4.25,
+          "found_seconds": 3.785,
+          "history_found_seconds": 4.25,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/night"
+      },
+      "gmdcsa24/Subject_3/Fall/21": {
+        "confusion": {
+          "standing>standing": 1.7070000000000003,
+          "floor>sitting": 0.201,
+          "floor>lying": 1.372
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.79,
+            "counted": 1.79,
+            "right": 1.79,
+            "delays": [
+              0.0
+            ]
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.62,
+            "counted": 1.62,
+            "right": 1.62,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.203,
+          "labelled_seconds": 3.28,
+          "found_seconds": 3.28,
+          "history_found_seconds": 3.28,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/01": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 11.229000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 12.0,
+            "counted": 11.8,
+            "right": 11.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 12.401,
+          "labelled_seconds": 12.033,
+          "found_seconds": 11.631,
+          "history_found_seconds": 12.033,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/02": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.403,
+          "walking>standing": 8.214999999999996,
+          "walking>walking": 1.005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 8.79,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 10.0,
+            "counted": 1.01,
+            "right": 1.01,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.628,
+          "labelled_seconds": 10.025,
+          "found_seconds": 9.623,
+          "history_found_seconds": 10.025,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/03": {
+        "confusion": {
+          "sitting>sitting": 2.9150000000000005,
+          "sitting>walking": 3.887000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 6.89,
+            "counted": 2.1,
+            "right": 2.1,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 4.78,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.012,
+          "labelled_seconds": 6.802,
+          "found_seconds": 6.802,
+          "history_found_seconds": 6.802,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/04": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 9.221,
+          "sitting>sitting": 2.7830000000000004,
+          "sitting>walking": 0.603
+        },
+        "durations": {
+          "sitting": {
+            "real": 13.0,
+            "counted": 2.68,
+            "right": 2.68,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 1.21,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 13.009,
+          "labelled_seconds": 13.009,
+          "found_seconds": 12.607,
+          "history_found_seconds": 12.909,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/05": {
+        "confusion": {
+          "walking>nobody": 0.502,
+          "walking>unknown": 0.401,
+          "walking>walking": 0.703
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.55,
+            "counted": 1.25,
+            "right": 1.25,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 7.428,
+          "labelled_seconds": 1.606,
+          "found_seconds": 1.104,
+          "history_found_seconds": 1.506,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/06": {
+        "confusion": {
+          "walking>nobody": 0.403,
+          "walking>unknown": 0.402
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0.72,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.61,
+          "labelled_seconds": 0.805,
+          "found_seconds": 0.402,
+          "history_found_seconds": 0.805,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/07": {
+        "confusion": {},
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.026
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/08": {
+        "confusion": {
+          "sitting>sitting": 6.570999999999996,
+          "sitting>standing": 1.609
+        },
+        "durations": {
+          "sitting": {
+            "real": 8.19,
+            "counted": 6.58,
+            "right": 6.58,
+            "delays": [
+              0.0,
+              0.0,
+              0.12,
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 1.61,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 12.404,
+          "labelled_seconds": 8.18,
+          "found_seconds": 8.18,
+          "history_found_seconds": 8.18,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/09": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 11.225000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 12.0,
+            "counted": 11.8,
+            "right": 11.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 12.129,
+          "labelled_seconds": 12.029,
+          "found_seconds": 11.627,
+          "history_found_seconds": 12.029,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/10": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.9049999999999999,
+          "walking>walking": 0.1,
+          "lying>nobody": 4.925999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.4,
+            "counted": 0.7,
+            "right": 0.7,
+            "delays": []
+          },
+          "lying": {
+            "real": 4.99,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 12.801,
+          "labelled_seconds": 6.333,
+          "found_seconds": 1.005,
+          "history_found_seconds": 1.407,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/11": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 9.213999999999997
+        },
+        "durations": {
+          "sitting": {
+            "real": 10.0,
+            "counted": 9.8,
+            "right": 9.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 10.721,
+          "labelled_seconds": 10.018,
+          "found_seconds": 9.616,
+          "history_found_seconds": 10.018,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/12": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>standing": 1.206,
+          "sitting>sitting": 5.995999999999998
+        },
+        "durations": {
+          "sitting": {
+            "real": 7.97,
+            "counted": 6.56,
+            "right": 6.56,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 1.21,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.609,
+          "labelled_seconds": 8.006,
+          "found_seconds": 7.604,
+          "history_found_seconds": 8.006,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/13": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.401,
+          "sitting>sitting": 4.218000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.0,
+            "counted": 4.8,
+            "right": 4.8,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.523,
+          "labelled_seconds": 5.021,
+          "found_seconds": 4.619,
+          "history_found_seconds": 5.021,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/14": {
+        "confusion": {
+          "walking>standing": 0.603,
+          "standing>standing": 0.703
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0.76,
+            "counted": 1.4,
+            "right": 0.76,
+            "delays": [
+              0.0
+            ]
+          },
+          "walking": {
+            "real": 0.64,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 8.305,
+          "labelled_seconds": 1.306,
+          "found_seconds": 1.306,
+          "history_found_seconds": 1.306,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/15": {
+        "confusion": {
+          "lying>nobody": 1.4080000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.45,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.329,
+          "labelled_seconds": 1.408,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/16": {
+        "confusion": {
+          "sitting>unknown": 0.30100000000000005,
+          "sitting>sitting": 0.503,
+          "lying>lying": 1.1729999999999998
+        },
+        "durations": {
+          "sitting": {
+            "real": 0.83,
+            "counted": 0.83,
+            "right": 0.83,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.22,
+            "counted": 1.22,
+            "right": 1.22,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 7.204,
+          "labelled_seconds": 1.977,
+          "found_seconds": 1.977,
+          "history_found_seconds": 1.977,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/17": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.502,
+          "walking>walking": 0.602,
+          "walking>standing": 1.205
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.58,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 2.76,
+            "counted": 1.8,
+            "right": 1.8,
+            "delays": [
+              0.58
+            ]
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.225,
+          "labelled_seconds": 2.711,
+          "found_seconds": 2.309,
+          "history_found_seconds": 2.611,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/18": {
+        "confusion": {
+          "sitting>walking": 0.101,
+          "sitting>sitting": 12.523000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 12.68,
+            "counted": 12.68,
+            "right": 12.68,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 14.13,
+          "labelled_seconds": 12.624,
+          "found_seconds": 12.624,
+          "history_found_seconds": 12.624,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/19": {
+        "confusion": {
+          "walking>nobody": 0.502,
+          "walking>unknown": 0.402,
+          "walking>walking": 0.401,
+          "sitting>standing": 1.3050000000000002,
+          "sitting>sitting": 0.77
+        },
+        "durations": {
+          "sitting": {
+            "real": 2.1,
+            "counted": 1.37,
+            "right": 1.37,
+            "delays": [
+              0.73
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.73,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.22,
+            "counted": 0.92,
+            "right": 0.92,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 9.905,
+          "labelled_seconds": 3.38,
+          "found_seconds": 2.878,
+          "history_found_seconds": 3.28,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/ADL/20": {
+        "confusion": {
+          "sitting>standing": 0.402,
+          "sitting>sitting": 13.401000000000009
+        },
+        "durations": {
+          "sitting": {
+            "real": 13.8,
+            "counted": 13.8,
+            "right": 13.8,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 17.521,
+          "labelled_seconds": 13.803,
+          "found_seconds": 13.803,
+          "history_found_seconds": 13.803,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/01": {
+        "confusion": {
+          "standing>nobody": 0.402,
+          "standing>unknown": 0.402,
+          "standing>standing": 0.402,
+          "floor>standing": 0.30200000000000005,
+          "floor>lying": 0.503,
+          "floor>nobody": 0.703
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 1.14,
+            "counted": 0.94,
+            "right": 0.94,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.56,
+            "counted": 1.56,
+            "right": 1.56,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.724,
+          "labelled_seconds": 2.714,
+          "found_seconds": 1.609,
+          "history_found_seconds": 2.714,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/02": {
+        "confusion": {
+          "lying>nobody": 0.9029999999999999,
+          "lying>unknown": 0.201,
+          "lying>lying": 0.30100000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.4,
+            "counted": 0.9,
+            "right": 0.9,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 3.01,
+          "labelled_seconds": 1.405,
+          "found_seconds": 0.502,
+          "history_found_seconds": 1.104,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/03": {
+        "confusion": {
+          "walking>nobody": 0.9049999999999999,
+          "walking>unknown": 0.8049999999999999,
+          "floor>nobody": 3.0840000000000005,
+          "floor>unknown": 0.201
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.64,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.32,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.705,
+          "labelled_seconds": 4.995,
+          "found_seconds": 1.006,
+          "history_found_seconds": 4.392,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/04": {
+        "confusion": {
+          "floor>nobody": 0.502,
+          "floor>unknown": 0.1,
+          "floor>lying": 1.306
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.96,
+            "counted": 1.89,
+            "right": 1.89,
+            "delays": [
+              0.07
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.721,
+          "labelled_seconds": 1.908,
+          "found_seconds": 1.406,
+          "history_found_seconds": 1.908,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/05": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.403,
+          "sitting>sitting": 1.2069999999999999,
+          "floor>lying": 3.1850000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.92,
+            "counted": 1.72,
+            "right": 1.72,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.22,
+            "counted": 3.22,
+            "right": 3.22,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 7.409,
+          "labelled_seconds": 5.197,
+          "found_seconds": 4.795,
+          "history_found_seconds": 5.197,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/06": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.30100000000000005,
+          "floor>nobody": 0.30200000000000005,
+          "floor>lying": 1.9090000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 0.66,
+            "counted": 0.46,
+            "right": 0.46,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.26,
+            "counted": 2.26,
+            "right": 2.26,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.129,
+          "labelled_seconds": 2.914,
+          "found_seconds": 2.21,
+          "history_found_seconds": 2.914,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/07": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.403,
+          "walking>standing": 0.503,
+          "floor>bending": 0.603,
+          "floor>nobody": 0.101,
+          "floor>lying": 1.8780000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 1.02,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.22,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.62,
+            "counted": 2.58,
+            "right": 2.58,
+            "delays": [
+              0.04
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.304,
+          "labelled_seconds": 3.89,
+          "found_seconds": 3.387,
+          "history_found_seconds": 3.89,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/08": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.401,
+          "sitting>sitting": 0.8029999999999999,
+          "floor>sitting": 2.2080000000000006,
+          "floor>bending": 0.8029999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.56,
+            "counted": 2.98,
+            "right": 1.36,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.0,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.324,
+          "labelled_seconds": 4.617,
+          "found_seconds": 4.215,
+          "history_found_seconds": 4.617,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/09": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 0.704,
+          "floor>sitting": 0.403,
+          "floor>standing": 2.9150000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.42,
+            "counted": 1.22,
+            "right": 1.22,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 3.3,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.3,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.132,
+          "labelled_seconds": 4.826,
+          "found_seconds": 4.424,
+          "history_found_seconds": 4.826,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/10": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 0.703,
+          "floor>nobody": 0.703,
+          "floor>sitting": 0.603,
+          "floor>lying": 0.8039999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.48,
+            "counted": 2.04,
+            "right": 1.28,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.14,
+            "counted": 1.38,
+            "right": 1.38,
+            "delays": [
+              0.76
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.124,
+          "labelled_seconds": 3.617,
+          "found_seconds": 2.512,
+          "history_found_seconds": 3.617,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/11": {
+        "confusion": {
+          "walking>nobody": 0.402,
+          "walking>unknown": 0.403,
+          "walking>standing": 0.201,
+          "floor>standing": 0.8049999999999999,
+          "floor>sitting": 1.107
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 1.89,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.89,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.98,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.628,
+          "labelled_seconds": 2.918,
+          "found_seconds": 2.516,
+          "history_found_seconds": 2.918,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/12": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 0.202,
+          "floor>sitting": 1.508,
+          "floor>nobody": 0.201
+        },
+        "durations": {
+          "sitting": {
+            "real": 0.92,
+            "counted": 2.44,
+            "right": 0.72,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.72,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.625,
+          "labelled_seconds": 2.715,
+          "found_seconds": 2.112,
+          "history_found_seconds": 2.715,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/13": {
+        "confusion": {
+          "floor>nobody": 3.920000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 3.92,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.026,
+          "labelled_seconds": 3.92,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/14": {
+        "confusion": {
+          "floor>nobody": 1.7060000000000002
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 1.74,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 5.316,
+          "labelled_seconds": 1.706,
+          "found_seconds": 0,
+          "history_found_seconds": 0,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/15": {
+        "confusion": {
+          "sitting>nobody": 0.401,
+          "sitting>unknown": 0.402,
+          "sitting>sitting": 0.401
+        },
+        "durations": {
+          "sitting": {
+            "real": 1.18,
+            "counted": 0.98,
+            "right": 0.98,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 4.916,
+          "labelled_seconds": 1.204,
+          "found_seconds": 0.803,
+          "history_found_seconds": 1.204,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/16": {
+        "confusion": {
+          "walking>nobody": 1.005,
+          "walking>unknown": 0.9049999999999999,
+          "walking>walking": 0.704,
+          "floor>walking": 0.502,
+          "floor>lying": 2.3800000000000003
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 2.66,
+            "counted": 1.29,
+            "right": 1.29,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.92,
+            "counted": 2.92,
+            "right": 2.92,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 7.105,
+          "labelled_seconds": 5.496,
+          "found_seconds": 4.491,
+          "history_found_seconds": 4.893,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "gmdcsa24/Subject_4/Fall/17": {
+        "confusion": {
+          "sitting>nobody": 0.402,
+          "sitting>unknown": 0.401,
+          "sitting>sitting": 1.4060000000000001,
+          "floor>sitting": 1.004,
+          "floor>lying": 1.5070000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 2.14,
+            "counted": 2.38,
+            "right": 1.94,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "lying": {
+            "real": 2.52,
+            "counted": 2.08,
+            "right": 2.08,
+            "delays": [
+              0.44
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 6.929,
+          "labelled_seconds": 4.72,
+          "found_seconds": 4.318,
+          "history_found_seconds": 4.72,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "gmdcsa24/day"
+      },
+      "mcfd/chute14/cam1": {
+        "confusion": {
+          "walking>walking": 6.099999999999994,
+          "lying>walking": 1.3,
+          "lying>standing": 1.9000000000000006,
+          "lying>nobody": 0.7,
+          "lying>sitting": 0.7,
+          "lying>unknown": 2.3000000000000007,
+          "floor>sitting": 1.8000000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 3.43,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 2.6,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 6.23,
+            "right": 6.1,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 8.75,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 17.8,
+          "history_extra_seconds": 21.6,
+          "clip_seconds": 50.0,
+          "labelled_seconds": 14.8,
+          "found_seconds": 14.1,
+          "history_found_seconds": 14.8,
+          "extra_labelled_seconds": 0.3
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam2": {
+        "confusion": {
+          "walking>nobody": 3.800000000000002,
+          "walking>unknown": 0.5,
+          "walking>walking": 1.8000000000000005,
+          "lying>walking": 2.1000000000000005,
+          "lying>standing": 0.7999999999999999,
+          "lying>nobody": 1.0999999999999999,
+          "lying>sitting": 2.9000000000000012,
+          "floor>unknown": 0.4,
+          "floor>lying": 1.5000000000000002
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 4.55,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.9,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 3.87,
+            "right": 2.4,
+            "delays": [
+              0.78
+            ]
+          },
+          "lying": {
+            "real": 8.75,
+            "counted": 1.83,
+            "right": 1.83,
+            "delays": [
+              null,
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 5.7,
+          "history_extra_seconds": 6.5,
+          "clip_seconds": 49.6,
+          "labelled_seconds": 14.9,
+          "found_seconds": 10.0,
+          "history_found_seconds": 14.4,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam3": {
+        "confusion": {
+          "walking>nobody": 0.7999999999999999,
+          "walking>unknown": 0.8999999999999999,
+          "walking>walking": 4.4,
+          "lying>nobody": 6.999999999999991,
+          "floor>nobody": 1.8000000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 5.09,
+            "right": 5.09,
+            "delays": [
+              1.01
+            ]
+          },
+          "lying": {
+            "real": 8.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 12.0,
+          "history_extra_seconds": 13.0,
+          "clip_seconds": 49.6,
+          "labelled_seconds": 14.9,
+          "found_seconds": 5.3,
+          "history_found_seconds": 5.8,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam4": {
+        "confusion": {
+          "walking>unknown": 0.7,
+          "walking>walking": 4.999999999999998,
+          "walking>nobody": 0.4,
+          "lying>nobody": 6.8999999999999915,
+          "floor>nobody": 1.9000000000000006
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 6.02,
+            "right": 6.02,
+            "delays": [
+              0.08
+            ]
+          },
+          "lying": {
+            "real": 8.75,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 16.4,
+          "history_extra_seconds": 17.7,
+          "clip_seconds": 48.4,
+          "labelled_seconds": 14.9,
+          "found_seconds": 5.7,
+          "history_found_seconds": 6.1,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam5": {
+        "confusion": {
+          "walking>walking": 5.599999999999996,
+          "walking>standing": 0.5,
+          "lying>nobody": 6.999999999999991,
+          "floor>standing": 1.7000000000000004,
+          "floor>sitting": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0.7,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 2.32,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 4.91,
+            "right": 4.91,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 8.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 20.0,
+          "history_extra_seconds": 22.1,
+          "clip_seconds": 49.3,
+          "labelled_seconds": 14.9,
+          "found_seconds": 7.9,
+          "history_found_seconds": 7.9,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam6": {
+        "confusion": {
+          "walking>nobody": 0.7,
+          "walking>unknown": 0.5,
+          "walking>walking": 4.899999999999999,
+          "lying>nobody": 6.999999999999991,
+          "floor>nobody": 1.8000000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 5.59,
+            "right": 5.59,
+            "delays": [
+              0.51
+            ]
+          },
+          "lying": {
+            "real": 8.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 10.9,
+          "history_extra_seconds": 11.7,
+          "clip_seconds": 49.3,
+          "labelled_seconds": 14.9,
+          "found_seconds": 5.4,
+          "history_found_seconds": 5.8,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam7": {
+        "confusion": {
+          "walking>nobody": 0.4,
+          "walking>unknown": 2.700000000000001,
+          "walking>walking": 3.0000000000000013,
+          "lying>nobody": 6.8999999999999915,
+          "floor>nobody": 1.5000000000000002,
+          "floor>unknown": 0.30000000000000004
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 3.55,
+            "right": 3.55,
+            "delays": [
+              2.55
+            ]
+          },
+          "lying": {
+            "real": 8.75,
+            "counted": 0.27,
+            "right": 0.27,
+            "delays": [
+              null,
+              1.57
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 7.5,
+          "history_extra_seconds": 7.8,
+          "clip_seconds": 48.6,
+          "labelled_seconds": 14.8,
+          "found_seconds": 6.0,
+          "history_found_seconds": 7.9,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute14/cam8": {
+        "confusion": {
+          "walking>walking": 6.099999999999994,
+          "lying>nobody": 6.999999999999991,
+          "floor>nobody": 1.8000000000000005
+        },
+        "durations": {
+          "sitting": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 6.1,
+            "counted": 6.1,
+            "right": 6.1,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 8.74,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null,
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 19.9,
+          "history_extra_seconds": 21.8,
+          "clip_seconds": 48.8,
+          "labelled_seconds": 14.9,
+          "found_seconds": 6.1,
+          "history_found_seconds": 8.1,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam1": {
+        "confusion": {
+          "walking>walking": 1.5000000000000002,
+          "sitting>nobody": 0.7999999999999999,
+          "sitting>sitting": 2.2000000000000006,
+          "floor>walking": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 3.03,
+            "right": 3.03,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.1,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.59,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 5.7,
+          "history_extra_seconds": 7.2,
+          "clip_seconds": 33.4,
+          "labelled_seconds": 4.6,
+          "found_seconds": 3.8,
+          "history_found_seconds": 4.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam2": {
+        "confusion": {
+          "walking>walking": 0.30000000000000004,
+          "walking>nobody": 1.2,
+          "sitting>nobody": 3.0000000000000013,
+          "floor>lying": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 0.3,
+            "right": 0.3,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0.16,
+            "right": 0.16,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 33.6,
+          "labelled_seconds": 4.6,
+          "found_seconds": 0.4,
+          "history_found_seconds": 0.3,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam3": {
+        "confusion": {
+          "walking>walking": 1.5000000000000002,
+          "sitting>walking": 0.5,
+          "sitting>sitting": 2.3000000000000007,
+          "sitting>nobody": 0.2,
+          "floor>walking": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 3.03,
+            "right": 3.03,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.53,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0.16,
+            "right": 0.16,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 33.0,
+          "labelled_seconds": 4.6,
+          "found_seconds": 4.4,
+          "history_found_seconds": 4.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam4": {
+        "confusion": {
+          "walking>walking": 1.5000000000000002,
+          "sitting>nobody": 3.0000000000000013,
+          "floor>walking": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 1.07,
+            "right": 1.07,
+            "delays": [
+              1.96
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 1.96,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.69,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 5.1,
+          "history_extra_seconds": 5.8,
+          "clip_seconds": 30.1,
+          "labelled_seconds": 4.6,
+          "found_seconds": 1.6,
+          "history_found_seconds": 4.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam5": {
+        "confusion": {
+          "walking>walking": 1.5000000000000002,
+          "sitting>sitting": 3.0000000000000013,
+          "floor>walking": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 3.03,
+            "right": 3.03,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.69,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 7.4,
+          "history_extra_seconds": 8.2,
+          "clip_seconds": 32.9,
+          "labelled_seconds": 4.6,
+          "found_seconds": 4.6,
+          "history_found_seconds": 4.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam6": {
+        "confusion": {
+          "walking>walking": 2.1000000000000005,
+          "walking>nobody": 0.2,
+          "sitting>nobody": 0.30000000000000004,
+          "sitting>walking": 3.0000000000000013,
+          "floor>nobody": 0.8999999999999999
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.3,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 2.33,
+            "counted": 5.49,
+            "right": 2.33,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.96,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 3.4,
+          "history_extra_seconds": 4.0,
+          "clip_seconds": 33.7,
+          "labelled_seconds": 6.5,
+          "found_seconds": 5.1,
+          "history_found_seconds": 5.4,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam7": {
+        "confusion": {
+          "walking>unknown": 0.2,
+          "walking>walking": 1.3,
+          "sitting>nobody": 3.0000000000000013,
+          "floor>nobody": 0.2
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.53,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 3.9,
+          "history_extra_seconds": 4.7,
+          "clip_seconds": 33.7,
+          "labelled_seconds": 4.7,
+          "found_seconds": 1.5,
+          "history_found_seconds": 1.5,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute18/cam8": {
+        "confusion": {
+          "walking>walking": 1.5000000000000002,
+          "sitting>nobody": 2.600000000000001,
+          "sitting>sitting": 0.4,
+          "floor>lying": 0.1
+        },
+        "durations": {
+          "sitting": {
+            "real": 3.03,
+            "counted": 0.33,
+            "right": 0.33,
+            "delays": [
+              2.69
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 1.53,
+            "counted": 1.53,
+            "right": 1.53,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 0.16,
+            "counted": 0.16,
+            "right": 0.16,
+            "delays": [
+              0.0
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 7.9,
+          "history_extra_seconds": 9.1,
+          "clip_seconds": 32.7,
+          "labelled_seconds": 4.6,
+          "found_seconds": 2.0,
+          "history_found_seconds": 4.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam1": {
+        "confusion": {
+          "walking>walking": 3.900000000000002,
+          "sitting>nobody": 3.700000000000002,
+          "sitting>unknown": 0.7,
+          "sitting>sitting": 0.8999999999999999,
+          "floor>nobody": 3.3000000000000016
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.35,
+            "counted": 1.5,
+            "right": 1.5,
+            "delays": [
+              1.48
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 3.96,
+            "right": 3.96,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 4.2,
+          "history_extra_seconds": 6.0,
+          "clip_seconds": 40.3,
+          "labelled_seconds": 12.5,
+          "found_seconds": 5.5,
+          "history_found_seconds": 6.8,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam2": {
+        "confusion": {
+          "walking>unknown": 0.9999999999999999,
+          "walking>walking": 3.0000000000000013,
+          "sitting>nobody": 4.000000000000002,
+          "sitting>sitting": 1.3,
+          "floor>nobody": 3.3000000000000016
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 2.54,
+            "right": 2.54,
+            "delays": [
+              0.0
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.63,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 3.0,
+            "right": 3.0,
+            "delays": [
+              0.33
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 0.0,
+          "history_extra_seconds": 0.0,
+          "clip_seconds": 40.6,
+          "labelled_seconds": 12.6,
+          "found_seconds": 5.3,
+          "history_found_seconds": 6.5,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam3": {
+        "confusion": {
+          "walking>unknown": 2.500000000000001,
+          "walking>walking": 1.4000000000000001,
+          "sitting>nobody": 5.399999999999997,
+          "floor>nobody": 3.4000000000000017
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 1.97,
+            "right": 1.97,
+            "delays": [
+              2.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 1.0,
+          "history_extra_seconds": 2.3,
+          "clip_seconds": 40.3,
+          "labelled_seconds": 12.7,
+          "found_seconds": 3.9,
+          "history_found_seconds": 3.9,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam4": {
+        "confusion": {
+          "walking>unknown": 0.4,
+          "walking>walking": 3.5000000000000018,
+          "walking>nobody": 0.1,
+          "sitting>walking": 1.7000000000000004,
+          "sitting>nobody": 2.600000000000001,
+          "sitting>sitting": 0.9999999999999999,
+          "floor>walking": 2.600000000000001,
+          "floor>unknown": 0.7
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 2.5,
+            "right": 2.5,
+            "delays": [
+              1.44
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 5.41,
+            "right": 3.96,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 3.2,
+          "history_extra_seconds": 3.7,
+          "clip_seconds": 39.7,
+          "labelled_seconds": 12.6,
+          "found_seconds": 9.9,
+          "history_found_seconds": 12.6,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam5": {
+        "confusion": {
+          "walking>walking": 3.900000000000002,
+          "sitting>unknown": 1.8000000000000005,
+          "sitting>nobody": 3.5000000000000018,
+          "floor>unknown": 3.3000000000000016
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 3.96,
+            "right": 3.96,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 7.7,
+          "history_extra_seconds": 9.1,
+          "clip_seconds": 39.9,
+          "labelled_seconds": 12.5,
+          "found_seconds": 9.0,
+          "history_found_seconds": 11.3,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam6": {
+        "confusion": {
+          "walking>nobody": 0.5,
+          "walking>unknown": 0.5,
+          "walking>walking": 3.0000000000000013,
+          "sitting>nobody": 6.099999999999994,
+          "floor>nobody": 4.100000000000001
+        },
+        "durations": {
+          "sitting": {
+            "real": 6.17,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.98,
+            "counted": 3.68,
+            "right": 3.68,
+            "delays": [
+              0.3
+            ]
+          },
+          "lying": {
+            "real": 4.19,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 2.2,
+          "history_extra_seconds": 2.6,
+          "clip_seconds": 40.7,
+          "labelled_seconds": 14.2,
+          "found_seconds": 3.5,
+          "history_found_seconds": 3.9,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam7": {
+        "confusion": {
+          "walking>unknown": 0.2,
+          "walking>walking": 3.700000000000002,
+          "sitting>nobody": 3.5000000000000018,
+          "sitting>sitting": 1.8000000000000005,
+          "floor>nobody": 3.3000000000000016
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 1.7,
+            "right": 1.7,
+            "delays": [
+              3.58
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 3.96,
+            "right": 3.96,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0.0,
+            "right": 0.0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 2.1,
+          "history_extra_seconds": 2.7,
+          "clip_seconds": 40.7,
+          "labelled_seconds": 12.5,
+          "found_seconds": 5.7,
+          "history_found_seconds": 9.1,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      },
+      "mcfd/chute21/cam8": {
+        "confusion": {
+          "walking>walking": 4.000000000000002,
+          "sitting>walking": 2.800000000000001,
+          "sitting>nobody": 2.500000000000001,
+          "floor>nobody": 3.3000000000000016
+        },
+        "durations": {
+          "sitting": {
+            "real": 5.34,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          },
+          "standing": {
+            "real": 0,
+            "counted": 0.0,
+            "right": 0,
+            "delays": []
+          },
+          "walking": {
+            "real": 3.96,
+            "counted": 7.71,
+            "right": 3.96,
+            "delays": [
+              0.0
+            ]
+          },
+          "lying": {
+            "real": 3.35,
+            "counted": 0,
+            "right": 0,
+            "delays": [
+              null
+            ]
+          }
+        },
+        "people": {
+          "extra_seconds": 3.1,
+          "history_extra_seconds": 4.4,
+          "clip_seconds": 39.6,
+          "labelled_seconds": 12.6,
+          "found_seconds": 6.8,
+          "history_found_seconds": 7.9,
+          "extra_labelled_seconds": 0.0
+        },
+        "scenario": "mcfd"
+      }
+    },
+    "total": {
+      "clips": 104,
+      "per_class": {
+        "sitting": {
+          "precision": 0.923,
+          "recall": 0.637,
+          "f1": 0.754,
+          "labelled_seconds": 288.5,
+          "counted_seconds": 225.3,
+          "duration_error": -0.219,
+          "start_delay_median": 0.0,
+          "starts_found": 29,
+          "starts_missed": 8
+        },
+        "standing": {
+          "precision": 0.436,
+          "recall": 0.741,
+          "f1": 0.549,
+          "labelled_seconds": 30.7,
+          "counted_seconds": 61.3,
+          "duration_error": 0.995,
+          "start_delay_median": 0.0,
+          "starts_found": 7,
+          "starts_missed": 0
+        },
+        "walking": {
+          "precision": 0.806,
+          "recall": 0.624,
+          "f1": 0.703,
+          "labelled_seconds": 135.2,
+          "counted_seconds": 112.3,
+          "duration_error": -0.169,
+          "start_delay_median": 0.0,
+          "starts_found": 25,
+          "starts_missed": 5
+        },
+        "lying": {
+          "precision": 0.94,
+          "recall": 0.115,
+          "f1": 0.205,
+          "labelled_seconds": 193.2,
+          "counted_seconds": 31.0,
+          "duration_error": -0.84,
+          "start_delay_median": 0.0,
+          "starts_found": 20,
+          "starts_missed": 51
+        }
+      },
+      "macro_f1": 0.553,
+      "accuracy": 0.485,
+      "unknown_share": 0.09,
+      "nobody_share": 0.319,
+      "coverage": 0.59,
+      "accuracy_when_known": 0.821,
+      "labelled_seconds": 646.8,
+      "confusion_seconds": {
+        "floor>bending": 1.4,
+        "floor>lying": 20.3,
+        "floor>nobody": 77.4,
+        "floor>sitting": 10.4,
+        "floor>standing": 8.5,
+        "floor>unknown": 5.0,
+        "floor>walking": 3.5,
+        "lying>lying": 1.8,
+        "lying>nobody": 51.2,
+        "lying>sitting": 3.6,
+        "lying>standing": 2.7,
+        "lying>unknown": 2.5,
+        "lying>walking": 3.4,
+        "sitting>lying": 1.4,
+        "sitting>nobody": 57.9,
+        "sitting>sitting": 184.1,
+        "sitting>standing": 4.7,
+        "sitting>unknown": 28.3,
+        "sitting>walking": 12.6,
+        "standing>nobody": 2.9,
+        "standing>sitting": 1.1,
+        "standing>standing": 22.9,
+        "standing>unknown": 3.1,
+        "standing>walking": 0.8,
+        "walking>bending": 0.4,
+        "walking>nobody": 17.0,
+        "walking>sitting": 0.2,
+        "walking>standing": 13.7,
+        "walking>unknown": 19.6,
+        "walking>walking": 84.4
+      },
+      "person_detection": {
+        "recall_seconds": 0.681,
+        "precision_seconds": 0.984,
+        "extra_person_seconds": 177.2,
+        "extra_person_seconds_per_minute": 6.59,
+        "clips_with_an_extra_person_for_1s": 24,
+        "clip_seconds": 1613.2,
+        "history_recall_seconds": 0.773,
+        "history_extra_person_seconds": 211.9
+      }
+    },
+    "supported": {
+      "clips": 104,
+      "per_class": {
+        "sitting": {
+          "precision": 0.923,
+          "recall": 0.637,
+          "f1": 0.754,
+          "labelled_seconds": 288.5,
+          "counted_seconds": 225.3,
+          "duration_error": -0.219,
+          "start_delay_median": 0.0,
+          "starts_found": 29,
+          "starts_missed": 8
+        },
+        "standing": {
+          "precision": 0.436,
+          "recall": 0.741,
+          "f1": 0.549,
+          "labelled_seconds": 30.7,
+          "counted_seconds": 61.3,
+          "duration_error": 0.995,
+          "start_delay_median": 0.0,
+          "starts_found": 7,
+          "starts_missed": 0
+        },
+        "walking": {
+          "precision": 0.806,
+          "recall": 0.624,
+          "f1": 0.703,
+          "labelled_seconds": 135.2,
+          "counted_seconds": 112.3,
+          "duration_error": -0.169,
+          "start_delay_median": 0.0,
+          "starts_found": 25,
+          "starts_missed": 5
+        },
+        "lying": {
+          "precision": 0.94,
+          "recall": 0.115,
+          "f1": 0.205,
+          "labelled_seconds": 193.2,
+          "counted_seconds": 31.0,
+          "duration_error": -0.84,
+          "start_delay_median": 0.0,
+          "starts_found": 20,
+          "starts_missed": 51
+        }
+      },
+      "macro_f1": 0.553,
+      "accuracy": 0.485,
+      "unknown_share": 0.09,
+      "nobody_share": 0.319,
+      "coverage": 0.59,
+      "accuracy_when_known": 0.821,
+      "labelled_seconds": 646.8,
+      "confusion_seconds": {
+        "floor>bending": 1.4,
+        "floor>lying": 20.3,
+        "floor>nobody": 77.4,
+        "floor>sitting": 10.4,
+        "floor>standing": 8.5,
+        "floor>unknown": 5.0,
+        "floor>walking": 3.5,
+        "lying>lying": 1.8,
+        "lying>nobody": 51.2,
+        "lying>sitting": 3.6,
+        "lying>standing": 2.7,
+        "lying>unknown": 2.5,
+        "lying>walking": 3.4,
+        "sitting>lying": 1.4,
+        "sitting>nobody": 57.9,
+        "sitting>sitting": 184.1,
+        "sitting>standing": 4.7,
+        "sitting>unknown": 28.3,
+        "sitting>walking": 12.6,
+        "standing>nobody": 2.9,
+        "standing>sitting": 1.1,
+        "standing>standing": 22.9,
+        "standing>unknown": 3.1,
+        "standing>walking": 0.8,
+        "walking>bending": 0.4,
+        "walking>nobody": 17.0,
+        "walking>sitting": 0.2,
+        "walking>standing": 13.7,
+        "walking>unknown": 19.6,
+        "walking>walking": 84.4
+      },
+      "person_detection": {
+        "recall_seconds": 0.681,
+        "precision_seconds": 0.984,
+        "extra_person_seconds": 177.2,
+        "extra_person_seconds_per_minute": 6.59,
+        "clips_with_an_extra_person_for_1s": 24,
+        "clip_seconds": 1613.2,
+        "history_recall_seconds": 0.773,
+        "history_extra_person_seconds": 211.9
+      }
+    },
+    "scenarios": {
+      "gmdcsa24/day": {
+        "clips": 66,
+        "per_class": {
+          "sitting": {
+            "precision": 0.931,
+            "recall": 0.785,
+            "f1": 0.852,
+            "labelled_seconds": 164.9,
+            "counted_seconds": 150.1,
+            "duration_error": -0.09,
+            "start_delay_median": 0.0,
+            "starts_found": 14,
+            "starts_missed": 0
+          },
+          "standing": {
+            "precision": 0.491,
+            "recall": 0.774,
+            "f1": 0.601,
+            "labelled_seconds": 27.0,
+            "counted_seconds": 46.6,
+            "duration_error": 0.723,
+            "start_delay_median": 0.0,
+            "starts_found": 7,
+            "starts_missed": 0
+          },
+          "walking": {
+            "precision": 0.618,
+            "recall": 0.269,
+            "f1": 0.375,
+            "labelled_seconds": 35.1,
+            "counted_seconds": 21.0,
+            "duration_error": -0.402,
+            "start_delay_median": 0.58,
+            "starts_found": 1,
+            "starts_missed": 2
+          },
+          "lying": {
+            "precision": 0.931,
+            "recall": 0.246,
+            "f1": 0.389,
+            "labelled_seconds": 78.5,
+            "counted_seconds": 26.5,
+            "duration_error": -0.662,
+            "start_delay_median": 0.0,
+            "starts_found": 14,
+            "starts_missed": 19
+          }
+        },
+        "macro_f1": 0.554,
+        "accuracy": 0.587,
+        "unknown_share": 0.088,
+        "nobody_share": 0.194,
+        "coverage": 0.718,
+        "accuracy_when_known": 0.817,
+        "labelled_seconds": 305.7,
+        "confusion_seconds": {
+          "floor>bending": 1.4,
+          "floor>lying": 17.4,
+          "floor>nobody": 34.0,
+          "floor>sitting": 8.5,
+          "floor>standing": 6.0,
+          "floor>unknown": 0.3,
+          "floor>walking": 0.5,
+          "lying>lying": 1.8,
+          "lying>nobody": 7.6,
+          "lying>unknown": 0.2,
+          "sitting>lying": 1.4,
+          "sitting>nobody": 8.0,
+          "sitting>sitting": 129.8,
+          "sitting>standing": 4.5,
+          "sitting>unknown": 17.1,
+          "sitting>walking": 4.6,
+          "standing>nobody": 2.0,
+          "standing>sitting": 1.1,
+          "standing>standing": 20.9,
+          "standing>unknown": 2.2,
+          "standing>walking": 0.8,
+          "walking>nobody": 7.5,
+          "walking>standing": 11.2,
+          "walking>unknown": 7.1,
+          "walking>walking": 9.5
+        },
+        "person_detection": {
+          "recall_seconds": 0.806,
+          "precision_seconds": 0.973,
+          "extra_person_seconds": 10.1,
+          "extra_person_seconds_per_minute": 1.174,
+          "clips_with_an_extra_person_for_1s": 3,
+          "clip_seconds": 515.5,
+          "history_recall_seconds": 0.879,
+          "history_extra_person_seconds": 19.9
+        }
+      },
+      "gmdcsa24/night": {
+        "clips": 14,
+        "per_class": {
+          "sitting": {
+            "precision": 0.995,
+            "recall": 0.739,
+            "f1": 0.848,
+            "labelled_seconds": 55.4,
+            "counted_seconds": 47.9,
+            "duration_error": -0.137,
+            "start_delay_median": 0.0,
+            "starts_found": 6,
+            "starts_missed": 1
+          },
+          "standing": {
+            "precision": 0.397,
+            "recall": 0.509,
+            "f1": 0.446,
+            "labelled_seconds": 3.7,
+            "counted_seconds": 6.2,
+            "duration_error": 0.681,
+            "start_delay_median": null,
+            "starts_found": 0,
+            "starts_missed": 0
+          },
+          "walking": {
+            "precision": 1.0,
+            "recall": 0.061,
+            "f1": 0.115,
+            "labelled_seconds": 6.5,
+            "counted_seconds": 1.0,
+            "duration_error": -0.853,
+            "start_delay_median": null,
+            "starts_found": 0,
+            "starts_missed": 3
+          },
+          "lying": {
+            "precision": 1.0,
+            "recall": 0.08,
+            "f1": 0.148,
+            "labelled_seconds": 15.0,
+            "counted_seconds": 1.9,
+            "duration_error": -0.874,
+            "start_delay_median": 0.1,
+            "starts_found": 1,
+            "starts_missed": 5
+          }
+        },
+        "macro_f1": 0.389,
+        "accuracy": 0.552,
+        "unknown_share": 0.148,
+        "nobody_share": 0.256,
+        "coverage": 0.596,
+        "accuracy_when_known": 0.927,
+        "labelled_seconds": 81.2,
+        "confusion_seconds": {
+          "floor>lying": 1.2,
+          "floor>nobody": 12.9,
+          "floor>standing": 0.8,
+          "sitting>nobody": 5.7,
+          "sitting>sitting": 41.3,
+          "sitting>standing": 0.2,
+          "sitting>unknown": 8.7,
+          "standing>nobody": 0.9,
+          "standing>standing": 1.9,
+          "standing>unknown": 0.9,
+          "walking>bending": 0.4,
+          "walking>nobody": 1.3,
+          "walking>sitting": 0.2,
+          "walking>standing": 1.9,
+          "walking>unknown": 2.3,
+          "walking>walking": 0.4
+        },
+        "person_detection": {
+          "recall_seconds": 0.744,
+          "precision_seconds": 1.0,
+          "extra_person_seconds": 0.0,
+          "extra_person_seconds_per_minute": 0.0,
+          "clips_with_an_extra_person_for_1s": 0,
+          "clip_seconds": 119.2,
+          "history_recall_seconds": 0.841,
+          "history_extra_person_seconds": 0.0
+        }
+      },
+      "mcfd": {
+        "clips": 24,
+        "per_class": {
+          "sitting": {
+            "precision": 0.701,
+            "recall": 0.191,
+            "f1": 0.3,
+            "labelled_seconds": 68.1,
+            "counted_seconds": 27.4,
+            "duration_error": -0.597,
+            "start_delay_median": 1.44,
+            "starts_found": 9,
+            "starts_missed": 7
+          },
+          "standing": {
+            "precision": 0.0,
+            "recall": null,
+            "f1": null,
+            "labelled_seconds": 0,
+            "counted_seconds": 8.5,
+            "duration_error": null,
+            "start_delay_median": null,
+            "starts_found": 0,
+            "starts_missed": 0
+          },
+          "walking": {
+            "precision": 0.838,
+            "recall": 0.799,
+            "f1": 0.818,
+            "labelled_seconds": 93.5,
+            "counted_seconds": 90.4,
+            "duration_error": -0.034,
+            "start_delay_median": 0.0,
+            "starts_found": 24,
+            "starts_missed": 0
+          },
+          "lying": {
+            "precision": 1.0,
+            "recall": 0.017,
+            "f1": 0.033,
+            "labelled_seconds": 99.7,
+            "counted_seconds": 2.6,
+            "duration_error": -0.974,
+            "start_delay_median": 0.0,
+            "starts_found": 5,
+            "starts_missed": 27
+          }
+        },
+        "macro_f1": 0.384,
+        "accuracy": 0.343,
+        "unknown_share": 0.075,
+        "nobody_share": 0.487,
+        "coverage": 0.438,
+        "accuracy_when_known": 0.782,
+        "labelled_seconds": 260.0,
+        "confusion_seconds": {
+          "floor>lying": 1.7,
+          "floor>nobody": 30.6,
+          "floor>sitting": 1.9,
+          "floor>standing": 1.7,
+          "floor>unknown": 4.7,
+          "floor>walking": 3.0,
+          "lying>nobody": 43.6,
+          "lying>sitting": 3.6,
+          "lying>standing": 2.7,
+          "lying>unknown": 2.3,
+          "lying>walking": 3.4,
+          "sitting>nobody": 44.2,
+          "sitting>sitting": 12.9,
+          "sitting>unknown": 2.5,
+          "sitting>walking": 8.0,
+          "walking>nobody": 8.1,
+          "walking>standing": 0.5,
+          "walking>unknown": 10.1,
+          "walking>walking": 74.5
+        },
+        "person_detection": {
+          "recall_seconds": 0.513,
+          "precision_seconds": 0.998,
+          "extra_person_seconds": 167.1,
+          "extra_person_seconds_per_minute": 10.246,
+          "clips_with_an_extra_person_for_1s": 21,
+          "clip_seconds": 978.5,
+          "history_recall_seconds": 0.627,
+          "history_extra_person_seconds": 192.0
+        }
+      }
+    }
+  },
+  "speed": {
+    "inference_ms": {
+      "median": 44.8,
+      "p95": 84.5
+    },
+    "tracking_ms": {
+      "median": 2.6,
+      "p95": 3.8
+    },
+    "pose_ms": {
+      "median": 0.1,
+      "p95": 35.0
+    }
+  },
+  "seconds": 1141.1,
+  "load_at_end": "10.99 9.64 9.10"
+}
