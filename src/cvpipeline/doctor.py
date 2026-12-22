@@ -17,7 +17,8 @@ from . import gles
 from .models import MODELS, ensure_model, model_path
 from .scene import DEFAULT_DETECTOR
 
-NEEDED = (DEFAULT_DETECTOR, "pose", "face_detector", "face_embedder")  # what monitoring loads
+# What monitoring loads
+NEEDED = (DEFAULT_DETECTOR, "pose", "hand", "face_detector", "face_embedder")
 
 
 def checks(download: bool = False) -> list[tuple[str, bool, str]]:

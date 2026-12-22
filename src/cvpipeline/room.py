@@ -20,6 +20,8 @@ every person it follows:
   Identity belongs to a segment, never to a track, so a tracking mistake can't hand one person's
   history to another. Time spent overlapping goes to a segment that faces never name.
 - a **posture** and how long it has lasted (`posture`), kept as intervals of time.
+- if asked to (`interactions`), what they are **doing** with the things around them: actions,
+  kept as intervals beside the posture, never instead of it, and the things themselves.
 
 and for the room: occupied, empty, uncertain, paused or unavailable, and since when.
 
@@ -43,6 +45,8 @@ import numpy as np
 
 from . import appearance
 from .faces import MATCH, FaceReader, average, match, similarity
+from .hands import HandReader
+from .interactions import Doing, Interactions, Note, Seen
 from .pose import Pose, PoseEstimator
 from .posture import (
     LEARNED,
@@ -217,7 +221,26 @@ class Event:
         return asdict(self)
 
 
-Record = Segment | Interval | RoomInterval | Event
+@dataclass
+class Action:
+    """Something someone did during one segment, from `started_at` to `ended_at` in ms."""
+
+    id: str
+    session_id: str
+    segment_id: str
+    track_id: int
+    kind: str  # one of interactions.ACTIONS
+    started_at: int
+    ended_at: int
+    object: str | None = None  # the thing it was done with: an id within the session,
+    category: str | None = None  # and its kind
+    hand: str | None = None  # "left", "right" or "both"
+    quality: str = ""  # how complete the signs of it were
+    signs: list = field(default_factory=list)  # [what, seen]: True, False or None, not checkable
+    source: str = "rules"  # what recognised it
+
+
+Record = Segment | Interval | RoomInterval | Event | Action
 
 
 @dataclass
@@ -318,11 +341,15 @@ class Room:
         gallery=dict,
         doorway: Doorway | None = None,
         model: PostureModel | None = None,
+        hands: HandReader | None = None,
+        interactions: bool = False,
     ):
         """`gallery()` gives everyone's enrolled faces, and is asked again before each look.
         `model` reads the poses the rules can't; without it, the one in POSTURE_MODEL does.
 
         Without `pose` there are no postures but walking; without `faces` nobody is recognised.
+        With `interactions`, things are followed as well, and what people do with them; `hands`
+        then reads fingers where they matter.
         """
         self.session_id = session_id
         self.doorway = doorway
@@ -362,6 +389,7 @@ class Room:
         self._recognition = "off" if faces is None else "on"
         self._was: dict[int, int] = {}  # person: when an ended segment of theirs ended, latest
         self._parted: list[Parted] = []
+        self._interactions = Interactions(hands) if interactions else None
         self._out = Update()
 
     def scheduler_hints(self) -> dict:
@@ -437,6 +465,11 @@ class Room:
         timings["faces"] = self._recognise(image, now)
         self._compare_clothes(image)
         timings["face_ms"] = _since(start)
+        if self._interactions is not None:
+            start = time.perf_counter()
+            self._interact(observation, image)
+            timings["hands"] = self._interactions.hands_read
+            timings["interaction_ms"] = _since(start)
 
         self._occupancy(now)
         self._checkpoint(now)
@@ -505,6 +538,8 @@ class Room:
                 continue
             at = max(self._last_ms, person.segment.started_at)
             person.segment = self._segment(person.track.track_id, at, person.segment.reliable)
+            if self._interactions is not None:
+                self._interactions.disown(person.track.track_id, person.segment.id)
             person.votes.clear()
             if person.interval is not None:
                 posture = person.interval.posture
@@ -566,6 +601,9 @@ class Room:
         for person in self.people.values():
             self._end_interval(person, person.last_seen)
             person.gap_box = person.track.box  # someone who vanished beside others still did
+        if self._interactions is not None:
+            self._interactions.interrupt()
+            self._keep_actions(self._interactions.take_ended())
         self._tracker.interrupt()
         self._covering = False
         self._gap_since = at
@@ -584,6 +622,8 @@ class Room:
                     self._leave(person, "coverage")
                 self._tracker.end_all()
                 self._things.clear()
+                if self._interactions is not None:
+                    self._interactions.interrupt(forget=True)
             # Watched time carries on from where it stopped, as if one more frame had come.
             self._offset = now / 1000 - (self._clock + 0.1)
             self._event("coverage_started", now)
@@ -733,7 +773,7 @@ class Room:
             return False
         if evidence.look is not None and overlap(box, evidence.look_box) < LOOK_SAME:
             return False
-        look = _look(image, box)
+        look = appearance.picture(image, box, LOOK_SIZE)
         if look is None:
             return False
         camera = tuple(self._camera)
@@ -864,6 +904,9 @@ class Room:
 
     def _leave(self, person: Person, reason: str, announce: bool = True) -> None:
         self._part(person)
+        if self._interactions is not None:
+            self._interactions.leave(person.track.track_id, person.track.last_seen)
+            self._keep_actions(self._interactions.take_ended())
         self._end_interval(person, person.last_seen)
         segment = person.segment
         segment.ended_at, segment.ended_by = max(person.last_seen, segment.started_at), reason
@@ -960,11 +1003,16 @@ class Room:
         if self._pose is not None:
             furniture = [o for o in objects if o.label in SEATS]
             for person in seen:
+                if self._interactions is not None:
+                    wanted = self._interactions.wants_pose(person.track.track_id)
+                    if wanted is not None:  # hands move faster than postures change
+                        person.pose_due = min(person.pose_due, person.pose_at + wanted)
                 height = person.track.box[3] - person.track.box[1]
                 if person.pose_height and abs(height / person.pose_height - 1) > RESHAPED:
                     person.pose_due = min(person.pose_due, self._clock)
             due = sorted((p for p in seen if p.pose_due <= self._clock), key=lambda p: p.pose_due)
-            for person in due[:POSES_PER_FRAME]:
+            # Watching hands takes a pose in most frames: with several people they take turns
+            for person in due[: 1 if self._interactions is not None else POSES_PER_FRAME]:
                 box = person.track.box
                 others = [p.track.box for p in seen if p is not person]
                 key = (self.session_id, person.track.track_id)
@@ -1035,6 +1083,136 @@ class Room:
                 detail = {"from": before, "to": person.posture.state}
                 self._event("posture_changed", at, person, detail=detail)
         return poses
+
+    # What people do with things
+
+    def _interact(self, observation: Observation, image: np.ndarray) -> None:
+        """Follow the things in view and what those shown to be people do with them."""
+        people = [
+            Seen(
+                track_id=p.track.track_id,
+                segment_id=p.segment.id,
+                since=p.segment.started_at / 1000 - self._offset,
+                box=p.track.box,
+                pose=p.pose,
+                fresh=p.pose_at == self._clock,
+                walking=p.posture.state == WALKING,
+                observed=p.track.observed,
+            )
+            for p in self._persons()
+        ]
+        found = None  # nothing the detector found earlier is evidence of anything now
+        if observation.detector_ran:
+            found = observation.objects + observation.weak_objects
+        notes = self._interactions.update(self._clock, found, people, image, self._camera)
+        self._keep_actions(self._interactions.take_ended())
+        for note in sorted(notes, key=lambda note: note.at):
+            self._tell(note)
+
+    def _tell(self, note: Note) -> None:
+        person = self.people.get(note.track_id)
+        at, began = self._real(note.at), self._real(note.began)
+        if person is not None:
+            at = max(at, person.segment.started_at)
+        detail = {
+            "object": note.item,
+            "category": note.category,
+            "hand": note.hand,
+            "began": min(began, at),
+            "seconds": _round(note.seconds, 1),
+            "quality": note.quality,
+            "signs": _signs(note.signs),
+            "action": note.doing,
+        }
+        self._event(note.kind, at, person, detail={k: v for k, v in detail.items() if v})
+
+    def _keep_actions(self, doings: list[Doing]) -> None:
+        """Save actions as far as they have got."""
+        for doing in doings:
+            started = self._real(doing.since)
+            self._emit(
+                Action(
+                    id=doing.id,
+                    session_id=self.session_id,
+                    segment_id=doing.segment_id,
+                    track_id=doing.track_id,
+                    kind=doing.kind,
+                    started_at=started,
+                    ended_at=max(started, self._real(doing.until)),
+                    object=doing.item,
+                    category=doing.category,
+                    hand=doing.hand,
+                    quality=doing.quality,
+                    signs=_signs(doing.signs),
+                )
+            )
+
+    def _doing_view(self, doing: Doing) -> dict:
+        return {
+            "id": doing.id,
+            "kind": doing.kind,
+            "object": doing.item,
+            "category": doing.category,
+            "hand": doing.hand,
+            "since": self._real(doing.since),
+            "seconds": round(max(0.0, self._clock - doing.since), 1),
+            "quality": doing.quality,
+            "signs": _signs(doing.signs),
+        }
+
+    def _doings_of(self, person: Person) -> dict:
+        """What someone is doing, the most telling first, and their fingers, if just read."""
+        if self._interactions is None:
+            return {}
+        track_id = person.track.track_id
+        return {
+            "actions": [self._doing_view(d) for d in self._interactions.doings(track_id)],
+            "hands": {
+                side: {
+                    "points": [[round(x, 1), round(y, 1)] for x, y in hand.points.tolist()],
+                    "grasp": hand.grasp,
+                    "openness": round(hand.openness, 2),
+                    "direction": round(hand.direction),
+                    "age": round(self._clock - hand.time, 1),
+                }
+                for side, hand in self._interactions.fingers(track_id).items()
+            },
+        }
+
+    def _things_view(self) -> dict:
+        """The things followed, and what is between them and the people."""
+        told = self._interactions
+        items = []
+        for item in told.items.confirmed():
+            holder = told.holder(item)
+            items.append(
+                {
+                    "id": item.id,
+                    "category": item.category,
+                    "number": item.number,
+                    "state": item.state,
+                    "portable": item.portable,
+                    "bbox": list(_whole(item.box)),
+                    # Seen in this frame. If not, the box is where it was, or beside the hand
+                    # that holds it (`predicted`)
+                    "observed": item.observed,
+                    "predicted": item.guided,
+                    "last_seen": self._real(item.last_seen),
+                    "age": round(self._clock - item.last_seen, 1),
+                    "confidence": round(item.confidence, 2),  # of that detection
+                    "tracking": round(item.trust(self._clock), 2),
+                    "held_by": holder[0].track_id if holder else None,
+                    "hand": holder[1].hold.hand if holder else None,
+                }
+            )
+        return {
+            "object_tracks": items,
+            "relationships": [
+                relation | {"since": None if since is None else self._real(since)}
+                for relation in told.relationships()
+                for since in (relation["since"],)
+            ],
+        }
 
     # Faces
 
@@ -1281,6 +1459,8 @@ class Room:
                 interval.ended_at = person.last_seen
                 self._emit(interval)
                 self._saved.add(interval.id)
+        if self._interactions is not None:
+            self._keep_actions(self._interactions.going_on())
         if now > self._room.started_at:
             self._room.ended_at = now
             self._emit(self._room)
@@ -1339,7 +1519,7 @@ class Room:
         """Where a candidate's record waits, or None for one to send now."""
         if not self._held:
             return None
-        if isinstance(record, Segment | Event):
+        if isinstance(record, Segment | Event | Action):
             return self._held.get(record.track_id)
         if isinstance(record, Interval):
             track_id = self._held_segments.get(record.segment_id)
@@ -1436,6 +1616,7 @@ class Room:
                         skeleton,
                         self._clock - person.pose_at,
                     ),
+                    **self._doings_of(person),
                 }
             )
         return {
@@ -1477,6 +1658,7 @@ class Room:
                     key=lambda pair: pair[0].track_id,
                 )
             ],
+            **(self._things_view() if self._interactions is not None else {}),
             "events": [event.to_dict() for event in self._out.events],
             "metrics": {k: round(v, 1) if isinstance(v, float) else v for k, v in timings.items()},
         }
@@ -1529,19 +1711,6 @@ def _stood(before: tuple | None, box: tuple) -> tuple:
     return box
 
 
-def _look(image: np.ndarray, box: tuple) -> np.ndarray | None:
-    """The picture inside a box, small, grey, blurred and normalised for brightness."""
-    height, width = image.shape[:2]
-    x1, y1 = max(0, round(box[0])), max(0, round(box[1]))
-    x2, y2 = min(width, round(box[2])), min(height, round(box[3]))
-    if x2 - x1 < 4 or y2 - y1 < 4:
-        return None
-    grey = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
-    small = cv2.resize(grey, LOOK_SIZE, interpolation=cv2.INTER_AREA).astype(np.float32)
-    small = cv2.GaussianBlur(small, (3, 3), 0)
-    return (small - small.mean()) / (small.std() + 8)
-
-
 def _certainty(person: Person, clock: float, seen: bool) -> dict:
     """How sure the posture is, why it is unknown when it is, why the latest pose disagrees when
     it does, and that the learned model read it when only it could (posture_model).
@@ -1561,6 +1730,10 @@ def _certainty(person: Person, clock: float, seen: bool) -> dict:
     disagrees = person.reading.posture != state
     reason = person.reading.reason if disagrees or person.reading.reason == LEARNED else None
     return {"confidence": confidence, "reason": reason}
+
+
+def _signs(signs: tuple) -> list:
+    return [[s.text, None if s.seen is None else bool(s.seen)] for s in signs]
 
 
 def _round(value: float | None, digits: int) -> float | None:

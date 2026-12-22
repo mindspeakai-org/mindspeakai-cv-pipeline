@@ -45,6 +45,46 @@ def alike(a: np.ndarray, b: np.ndarray) -> float:
     return UPPER_SHARE * upper + (1 - UPPER_SHARE) * legs
 
 
+def picture(image: np.ndarray, box: tuple, size: tuple[int, int]) -> np.ndarray | None:
+    """What a box shows, small (`size`), grey, blurred and normalised for brightness: the mean
+    difference between two of these says whether what is there changed. None if hardly in view.
+    """
+    height, width = image.shape[:2]
+    x1, y1 = max(0, round(box[0])), max(0, round(box[1]))
+    x2, y2 = min(width, round(box[2])), min(height, round(box[3]))
+    if x2 - x1 < 4 or y2 - y1 < 4:
+        return None
+    grey = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
+    small = cv2.resize(grey, size, interpolation=cv2.INTER_AREA).astype(np.float32)
+    small = cv2.GaussianBlur(small, (3, 3), 0)
+    return (small - small.mean()) / (small.std() + 8)
+
+
+def patch(image: np.ndarray, box: tuple, size: tuple[int, int]) -> np.ndarray | None:
+    """What a box shows, small (`size`), blurred and in CIELAB, its lightness counted from the
+    middle one so that a camera adjusting its exposure changes little: the distance between two
+    of these, in the middle, says whether the thing there is still there. None if hardly in view.
+    """
+    height, width = image.shape[:2]
+    x1, y1 = max(0, round(box[0])), max(0, round(box[1]))
+    x2, y2 = min(width, round(box[2])), min(height, round(box[3]))
+    if x2 - x1 < 4 or y2 - y1 < 4:
+        return None
+    small = cv2.resize(image[y1:y2, x1:x2], size, interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(small.astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
+    lab = cv2.GaussianBlur(lab, (3, 3), 0)
+    lab[..., 0] -= np.median(lab[..., 0])
+    return lab
+
+
+def colours(image: np.ndarray, box: tuple) -> np.ndarray | None:
+    """The colours in the middle of a box, to tell two things of one kind apart."""
+    x1, y1, x2, y2 = (float(v) for v in box)
+    width, height = x2 - x1, y2 - y1
+    middle = (x1 + 0.2 * width, y1 + 0.2 * height, x2 - 0.2 * width, y2 - 0.2 * height)
+    return _colours(image, middle)
+
+
 def _torso(pose: Pose | None) -> tuple | None:
     if pose is None or not all(pose.seen(i) for i in SHOULDERS + HIPS):
         return None
