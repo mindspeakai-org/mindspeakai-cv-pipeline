@@ -8,8 +8,10 @@ import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
+from . import gles
 from .landmarks import LEFT, RIGHT, SHOULDERS, WRISTS, ClipLandmarks
 from .models import ensure_model
+from .network import keep_local
 from .video import VideoError
 
 MAX_PEOPLE = 2
@@ -29,6 +31,8 @@ class Detector:
     """Finds landmarks in a stream of images. Use one per video or camera."""
 
     def __init__(self):
+        gles.ensure()
+        keep_local()
         self._pose = vision.PoseLandmarker.create_from_options(
             vision.PoseLandmarkerOptions(
                 base_options=BaseOptions(model_asset_path=str(ensure_model("pose"))),

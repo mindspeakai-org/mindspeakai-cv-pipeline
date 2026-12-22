@@ -128,6 +128,26 @@ class Tracker:
                 seen.append(detection.bbox)
         return ended
 
+    def predict_only(self, now: float) -> list[Track]:
+        """Advance Kalman predictions on a frame where the detector was skipped.
+
+        Tracks are NEVER marked `observed` here and never newly confirmed from predictions.
+        Existing CONFIRMED tracks keep their state while predicted (never turning LOST merely
+        because the detector did not run), subject to the caller's bounded staleness limit.
+        """
+        now = max(now, self._now)
+        self._now = now
+        ended = []
+        for track in self.tracks:
+            _predict(track, now)
+            track.observed, track.confidence = False, None
+            if track.state == LOST and track.lost_since is not None:
+                if now - track.lost_since > LOST_SECONDS:
+                    track.state = ENDED
+                    ended.append(track)
+        self.tracks = [t for t in self.tracks if t.state != ENDED]
+        return ended
+
     def interrupt(self) -> None:
         """The camera stopped for a while: nobody is followed, but everyone may be found again.
 

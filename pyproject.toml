@@ -28,6 +28,7 @@ dev = [
 [project.scripts]
 cvpipeline = "cvpipeline.cli:main"
 cvdevice = "cvpipeline.device:main"
+cvdoctor = "cvpipeline.doctor:main"
 
 [tool.ruff]
 line-length = 100

@@ -5,6 +5,12 @@ time, made a little larger. Each person gets their own landmarker in video mode,
 the body from one call to the next instead of searching the picture again: about 2.5 times
 faster on this project's laptop than looking afresh each time (see HUMAN_INTELLIGENCE.md).
 
+MediaPipe looks for an upright body, so someone lying across the picture often gives no pose,
+or one without a torso. For a box wider than tall (TURN_WIDE), when that happens, the box is
+also read turned a quarter each way, by one shared landmarker that looks afresh each time (it
+can't follow a body that turns between calls), and the pose with the most of its torso seen is
+kept.
+
 Points come back in the frame's pixels, with MediaPipe's 33-point layout (as in `landmarks`) and
 its visibility from 0 to 1. A pose that doesn't sit on the person's own box, for example because
 someone else fills most of it, is thrown away rather than given to the wrong person.
@@ -17,7 +23,9 @@ import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
+from . import gles
 from .models import ensure_model
+from .network import keep_local
 
 MARGIN = 0.15  # of the box's size, added on each side so hands and feet aren't cut off
 MIN_HEIGHT = 48  # pixels; a smaller person gives no usable points
@@ -26,6 +34,7 @@ VISIBLE = 0.5  # visibility from which a point counts as seen
 SHOULDERS, HIPS = (11, 12), (23, 24)
 TORSO = SHOULDERS + HIPS
 OWN_BOX = 0.6  # share of the seen points that must lie in the person's own (enlarged) box
+TURN_WIDE = 1.2  # a box this much wider than tall is also read turned, if need be; 0: never
 
 
 @dataclass(frozen=True)
@@ -37,14 +46,20 @@ class Pose:
         return bool(self.points[index, 2] >= VISIBLE)
 
 
-def landmarker() -> vision.PoseLandmarker:
+def landmarker(mode=vision.RunningMode.VIDEO) -> vision.PoseLandmarker:
+    gles.ensure()  # raises gles.MissingLibrary, saying what to do, where MediaPipe can't run
+    keep_local()
     return vision.PoseLandmarker.create_from_options(
         vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(ensure_model("pose"))),
-            running_mode=vision.RunningMode.VIDEO,
+            running_mode=mode,
             num_poses=1,
         )
     )
+
+
+def still_landmarker() -> vision.PoseLandmarker:
+    return landmarker(vision.RunningMode.IMAGE)
 
 
 class PoseEstimator:
@@ -53,8 +68,10 @@ class PoseEstimator:
     Not safe to share between threads.
     """
 
-    def __init__(self, create=landmarker, warm: int = 0):
+    def __init__(self, create=landmarker, warm: int = 0, still=still_landmarker):
+        gles.ensure()  # MediaPipe's pictures need its library too, whoever reads them
         self._create = create
+        self._still, self._turner = still, None  # for turned boxes, made when first needed
         self._busy: dict[int, object] = {}  # person key -> landmarker
         self._idle: list = [create() for _ in range(warm)]
         self._last_ms: dict[int, int] = {}  # landmarker id -> its last timestamp
@@ -89,15 +106,42 @@ class PoseEstimator:
             mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(crop)),
             self._timestamp(found, time_ms),
         )
-        if not result.pose_landmarks:
-            return None
-        points = np.array([[p.x, p.y, p.visibility] for p in result.pose_landmarks[0]], float)
-        points[:, 0] = left + points[:, 0] * (right - left)
-        points[:, 1] = top + points[:, 1] * (bottom - top)
-        if not belongs(points, box, others):
-            self._reset(key)
-            return None
-        return Pose(points, time_ms / 1000)
+        points = None
+        if result.pose_landmarks:
+            points = _points(result.pose_landmarks[0])
+            points[:, 0] = left + points[:, 0] * (right - left)
+            points[:, 1] = top + points[:, 1] * (bottom - top)
+            if not belongs(points, box, others):
+                self._reset(key)
+                points = None
+        if TURN_WIDE and x2 - x1 >= TURN_WIDE * (y2 - y1) and _torso(points) < 2:
+            turned = self._turned(crop, (left, top), box, others)
+            if turned is not None and _torso(turned) > _torso(points):
+                points = turned
+        return None if points is None else Pose(points, time_ms / 1000)
+
+    def _turned(self, crop: np.ndarray, corner: tuple, box, others) -> np.ndarray | None:
+        """The crop read turned a quarter each way: the pose with the most torso seen."""
+        if self._turner is None:
+            self._turner = self._still()
+        height, width = crop.shape[:2]
+        best = None
+        for turn in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
+            image = np.ascontiguousarray(cv2.rotate(crop, turn))
+            result = self._turner.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=image))
+            if not result.pose_landmarks:
+                continue
+            points = _points(result.pose_landmarks[0])
+            u, v = points[:, 0] * height, points[:, 1] * width  # in the turned picture
+            if turn == cv2.ROTATE_90_CLOCKWISE:  # (x, y) went to (height - y, x)
+                points[:, 0], points[:, 1] = v, height - u
+            else:  # (x, y) went to (y, width - x)
+                points[:, 0], points[:, 1] = width - v, u
+            points[:, 0] += corner[0]
+            points[:, 1] += corner[1]
+            if belongs(points, box, others) and _torso(points) > _torso(best):
+                best = points
+        return best
 
     def release(self, key: int) -> None:
         """The person has gone: forget how they looked and free their landmarker."""
@@ -107,8 +151,9 @@ class PoseEstimator:
             self._idle.append(found)
 
     def close(self) -> None:
-        for found in [*self._busy.values(), *self._idle]:
+        for found in [*self._busy.values(), *self._idle, *filter(None, [self._turner])]:
             found.close()
+        self._turner = None
         self._busy.clear()
         self._idle.clear()
 
@@ -140,6 +185,15 @@ class PoseEstimator:
         stamp = max(int(time_ms), self._last_ms.get(id(found), -1) + 1)
         self._last_ms[id(found)] = stamp
         return stamp
+
+
+def _points(landmarks) -> np.ndarray:
+    return np.array([[p.x, p.y, p.visibility] for p in landmarks], float)
+
+
+def _torso(points: np.ndarray | None) -> int:
+    """How many of the torso's four points are seen."""
+    return 0 if points is None else int((points[list(TORSO), 2] >= VISIBLE).sum())
 
 
 def belongs(

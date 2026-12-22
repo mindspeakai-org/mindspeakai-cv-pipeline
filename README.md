@@ -60,6 +60,7 @@ that, run the whole project from the main repository.
 | `activity.py`, `style.py`, `mimic.py` | What they are doing, whose style it is, and whether they are copying |
 | `faces.py`, `identity.py` | Whose face it is, and keeping track of them |
 | `live.py`, `session.py` | Turn a live camera into steady answers |
+| `appearance.py` | What someone wears, as colours, to tell who is probably who just after people cross |
 | `scene.py` | Find people, household objects and pets in a frame, with no training |
 | `tracking.py`, `pose.py`, `posture.py`, `room.py` | Follow each person, their body points and posture, and the room's history |
 | `device.py`, `bundle.py` | Run on a device with no server |
@@ -125,6 +126,9 @@ keeps a name on a body while the face is hidden, and drops it when the body leav
 The match cutoff of 0.4 was chosen on 2,200 LFW pairs: it accepted 98% of same-person pairs and
 none of the 1,100 different-person pairs. Close relatives will be harder. It does not check that
 the face is live, so a photo can pass: use it to personalise, not for security.
+
+Faces to learn from must be 60 pixels wide. While following people in a room, `room.py` compares
+faces from 24 pixels, and takes several looks together before it names anyone.
 
 ## Recognising styles
 
