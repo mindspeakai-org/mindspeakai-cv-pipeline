@@ -17,7 +17,9 @@ from cvpipeline.scene import (
     SceneDetector,
     camera_status,
     decode,
+    decode_queries,
     split,
+    weak_candidates,
 )
 
 SIZE = 416
@@ -37,8 +39,8 @@ def output(*boxes):
     return rows
 
 
-def found(*boxes, scale=1.0, frame=(SIZE, SIZE), minimum=0.35):
-    return decode(output(*boxes), CELLS, STRIDES, scale, frame, minimum)
+def found(*boxes, scale=1.0, frame=(SIZE, SIZE), minimum=0.35, weak=None):
+    return decode(output(*boxes), CELLS, STRIDES, scale, frame, minimum, weak)
 
 
 def test_empty_scene():
@@ -120,6 +122,47 @@ def test_weak_detections_are_left_out():
     assert len(found(("person", 100, 50, 200, 350, 0.5, 0.6), minimum=0.25)) == 1
 
 
+def test_weak_people_for_a_tracker_change_nothing_reported():
+    boxes = [
+        ("person", 20, 40, 120, 400, 0.9, 0.9),
+        ("person", 30, 50, 125, 390, 0.5, 0.5),  # 0.25, the first person again
+        ("person", 250, 60, 350, 410, 0.5, 0.4),  # 0.20, half hidden behind a sofa
+        ("person", 380, 60, 410, 120, 0.3, 0.3),  # 0.09, too weak even for a tracker
+        ("cup", 200, 200, 220, 230, 0.5, 0.4),  # 0.20: only people are kept weak
+        ("cup", 300, 300, 330, 330, 0.9, 0.9),
+    ]
+    strong = found(*boxes)
+    both = found(*boxes, weak=0.1)
+    assert [d for d in both if d.confidence >= 0.35] == strong
+    weak = weak_candidates(both, 0.35, split(strong)[1])
+    assert [d.bbox for d in weak] == [(250, 60, 350, 410)]  # the duplicate was merged away
+
+
+def test_a_weak_person_just_under_the_line_is_not_reported():
+    both = found(("person", 20, 40, 120, 400, 0.5913, 0.5913), weak=0.1)  # 0.34964
+    assert len(both) == 1 and both[0].confidence < 0.35
+    assert found(("person", 20, 40, 120, 400, 0.5913, 0.5913)) == []
+
+
+def test_weak_people_on_a_tv_screen_are_left_out():
+    boxes = [("tv", 100, 50, 400, 250, 0.9, 0.9), ("person", 150, 80, 220, 230, 0.5, 0.4)]
+    everything = found(*boxes, weak=0.1)
+    _, objects, _ = split([d for d in everything if d.confidence >= 0.35])
+    assert weak_candidates(everything, 0.35, objects) == []
+
+
+def test_scenes_hand_weak_people_to_trackers_only():
+    camera = Scene(
+        Fixed(("person", 10, 10, 50, 90, 0.9, 0.9), ("person", 80, 10, 120, 90, 0.5, 0.4)),
+        "hall",
+    )
+    seen = camera.observe(np.zeros((120, 160, 3), np.uint8), 0)
+    assert [p.bbox for p in seen.people] == [(10, 10, 50, 90)]
+    assert [p.bbox for p in seen.weak_people] == [(80, 10, 120, 90)]
+    assert "weak_people" not in seen.to_dict()
+    assert len(seen.to_dict()["people"]) == 1
+
+
 def test_boxes_are_in_frame_pixels_and_clipped():
     # A 640 x 480 frame is shrunk by 0.65 to fit 416 pixels.
     scale = SIZE / 640
@@ -148,13 +191,13 @@ def test_household_categories_are_supported():
 class Fixed:
     """Stands in for the detector, always finding the same things."""
 
-    model, input_size = "fixed", SIZE
+    model, input_size, min_confidence, weak_people = "fixed", SIZE, 0.35, 0.1
 
     def __init__(self, *boxes):
-        self.found = found(*boxes)
+        self.boxes = boxes
 
-    def detect(self, bgr):
-        return self.found
+    def detect(self, bgr, weak_people=None):
+        return found(*self.boxes, weak=weak_people)
 
 
 def test_observations_keep_their_frame_and_time():
@@ -173,7 +216,8 @@ def test_observations_keep_their_frame_and_time():
         {"class_id": 0, "label": "person", "bbox": [10, 10, 50, 90], "confidence": 0.81}
     ]
     assert [p["label"] for p in message["pets"]] == ["dog"] and message["objects"] == []
-    assert set(message["metrics"]) == {"inference_ms", "processing_fps"}
+    assert set(message["metrics"]) >= {"inference_ms", "processing_fps"}
+    assert message["metrics"]["detector_ran"] is True
 
 
 def test_camera_status_messages():
@@ -330,3 +374,43 @@ def test_a_camera_is_released(monkeypatch):
     with pytest.raises(OSError, match="stopped"):
         list(camera_images(0, rate=1000))
     assert released == [True, True]
+
+
+def _logit(p):
+    return math.log(p / (1 - p))
+
+
+def test_query_detectors_give_boxes_in_the_frame_and_weak_people_apart():
+    logits = np.full((4, len(scene.LABELS)), _logit(0.01))
+    logits[0, 0] = _logit(0.9)  # a person, centred, half the picture wide
+    logits[1, 0] = _logit(0.3)  # a weak person
+    logits[2, scene.LABELS.index("chair")] = _logit(0.3)  # a chair too weak to report
+    logits[3, scene.LABELS.index("cat")] = logits[3, scene.LABELS.index("dog")] = _logit(0.8)
+    boxes = np.array(
+        [[0.5, 0.5, 0.5, 0.8], [0.1, 0.5, 0.1, 0.4], [0.8, 0.8, 0.2, 0.2], [0.8, 0.2, 0.1, 0.1]]
+    )
+    found = decode_queries(logits, boxes, (640, 480), 0.5)
+    assert [(d.label, d.bbox) for d in found] == [
+        ("person", (160, 48, 480, 432)),
+        ("cat", (480, 72, 544, 120)),  # one query can name two classes
+        ("dog", (480, 72, 544, 120)),
+    ]
+    assert found[0].confidence == pytest.approx(0.9)
+    with_weak = decode_queries(logits, boxes, (640, 480), 0.5, weak_people=0.25)
+    assert sorted(d.label for d in with_weak) == ["cat", "dog", "person", "person"]
+    assert min(d.confidence for d in with_weak) == pytest.approx(0.3)
+
+
+def test_each_detector_scores_on_its_own_scale():
+    yolox = SceneDetector("yolox_tiny")
+    assert (yolox.min_confidence, yolox.weak_people) == (scene.MIN_CONFIDENCE, scene.WEAK_PERSON)
+    dfine = SceneDetector("dfine_n")
+    assert (dfine.min_confidence, dfine.weak_people) == scene.OPERATING["dfine_n"]
+    stricter = SceneDetector("dfine_n", min_confidence=0.7)
+    assert (stricter.min_confidence, stricter.weak_people) == (0.7, scene.OPERATING["dfine_n"][1])
+
+
+def test_the_real_query_detector_finds_nothing_in_an_empty_frame():
+    dfine = SceneDetector("dfine_n", 512)
+    for shape in ((480, 640, 3), (720, 405, 3)):
+        assert dfine.detect(np.full(shape, 128, np.uint8), dfine.weak_people) == []

@@ -12,6 +12,7 @@ dependencies = [
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
     "scikit-learn>=1.10.0",
+    "scipy>=1.18.1",
 ]
 
 [build-system]
@@ -27,6 +28,7 @@ dev = [
 [project.scripts]
 cvpipeline = "cvpipeline.cli:main"
 cvdevice = "cvpipeline.device:main"
+cvdoctor = "cvpipeline.doctor:main"
 
 [tool.ruff]
 line-length = 100

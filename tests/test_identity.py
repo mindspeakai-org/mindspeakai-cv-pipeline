@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from cvpipeline.extract import Frame
-from cvpipeline.faces import Face, FaceError, FaceReader, identify
+from cvpipeline.faces import Face, FaceError, FaceReader, average, facing, identify, match
 from cvpipeline.identity import STRANGER, IdentityTracker
 
 
@@ -16,6 +16,13 @@ GALLERY = {1: np.array([embedding(1)] * 5), 2: np.array([embedding(0, 1)] * 5)}
 IMAGE = np.zeros((100, 100, 3), np.uint8)
 
 
+def seen_from(view):
+    """A face as YuNet reports it, 40 pixels wide: box, right eye, left eye, nose, mouth, score."""
+    nose = {"front": 50, "left": 58, "right": 42}[view]
+    raw = np.array([30, 10, 40, 40, 42, 25, 58, 25, nose, 33, 44, 42, 56, 42, 0.9], np.float32)
+    return Face(raw[:4], raw)
+
+
 class FakeReader(FaceReader):
     """Sees one given face in the middle of the image, or none."""
 
@@ -23,7 +30,7 @@ class FakeReader(FaceReader):
         self.face = face
 
     def find(self, bgr):
-        return [] if self.face is None else [Face(np.array([30, 10, 40, 40]), None)]
+        return [] if self.face is None else [seen_from("front")]
 
     def embed(self, bgr, face):
         return self.face
@@ -79,7 +86,8 @@ def test_deleted_people_are_forgotten():
 
 
 def test_enrolment_needs_clear_images_of_one_person():
-    assert FakeReader(embedding(1)).enrol([IMAGE] * 5).shape == (5, 128)
+    embeddings, views = FakeReader(embedding(1)).enrol([IMAGE] * 5)
+    assert embeddings.shape == (5, 128) and views == ["front"] * 5
     with pytest.raises(FaceError, match="clear enough"):
         FakeReader(None).enrol([IMAGE] * 5)
 
@@ -90,3 +98,67 @@ def test_enrolment_needs_clear_images_of_one_person():
 
     with pytest.raises(FaceError, match="same person"):
         Changing(embedding(1)).enrol([IMAGE] * 5)
+
+
+def test_a_box_without_a_face_has_none():
+    """The real face detector, on a plain picture and on a box too small to look in."""
+    reader = FaceReader()
+    grey = np.full((240, 320, 3), 128, np.uint8)
+    assert reader.face_in(grey, (40, 20, 200, 220)) == 0.0
+    assert reader.face_in(grey, (40, 20, 50, 30)) == 0.0
+    assert reader.face_in(grey, (300, 200, 400, 300)) == 0.0  # mostly outside the picture
+
+
+def test_faces_are_enrolled_from_several_sides():
+    assert [facing(seen_from(view)) for view in ("front", "left", "right")] == [
+        "front",
+        "left",
+        "right",
+    ]
+
+
+class Photos(FaceReader):
+    """Reads each photo, a number, as the face at that place in `faces`."""
+
+    def __init__(self, faces):
+        self.faces = faces
+
+    def find(self, bgr):
+        return [seen_from("front")]
+
+    def embed(self, bgr, face):
+        return self.faces[int(bgr)]
+
+
+def test_a_photo_that_does_not_match_the_rest_is_left_out_but_two_people_are_refused():
+    mostly = [embedding(1)] * 5 + [embedding(0, 0, 1)]
+    embeddings, views = Photos(mostly).enrol(range(6))
+    assert len(embeddings) == len(views) == 5 and (embeddings @ embedding(1) > 0.99).all()
+    with pytest.raises(FaceError, match="same person"):
+        Photos([embedding(1)] * 3 + [embedding(0, 1)] * 3).enrol(range(6))
+    with pytest.raises(FaceError, match="same person"):
+        Photos([embedding(1)] * 4 + [embedding(0, 1)] * 2).enrol(range(6))
+
+
+def test_poor_looks_say_more_together_than_one_by_one():
+    """Looks that are each only 0.37 alike, unlike each other in every other way."""
+    looks = [embedding(0.4, *[0] * n, 1) for n in range(1, 7)]
+    assert all(match(look, GALLERY)[0] is None for look in looks)
+    assert match(average(looks), GALLERY)[0] == 1
+
+
+def test_a_face_is_looked_for_in_a_box_and_placed_in_the_picture():
+    class Finder(FaceReader):
+        def __init__(self):
+            pass
+
+        def find(self, bgr, least=0):
+            self.shape = bgr.shape
+            return [seen_from("front")]
+
+    finder = Finder()
+    [face] = finder.find_in(np.zeros((300, 400, 3), np.uint8), (100, 50, 220, 170), 24)
+    assert finder.shape == (121, 121, 3)
+    assert face.box.tolist() == [130, 60, 40, 40]
+    assert face.raw[4:14].tolist() == [142, 75, 158, 75, 150, 83, 144, 92, 156, 92]
+    assert finder.find_in(np.zeros((300, 400, 3), np.uint8), (390, 50, 420, 170), 24) == []

@@ -1,0 +1,120 @@
+{
+  "split": "dev",
+  "parts": "tracking,posture,identity",
+  "threads": 4,
+  "experiments": [
+    {
+      "name": "a0-phase9a",
+      "detector": "yolox_tiny@416",
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a1-dfine-0.5",
+      "detector": "dfine_n@512",
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a2-dfine-0.55",
+      "detector": "dfine_n@512",
+      "min_confidence": 0.55,
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a3-verification",
+      "detector": "yolox_tiny@416",
+      "overrides": {
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a4-verification-face",
+      "detector": "yolox_tiny@416",
+      "overrides": {
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a5-turned-pose",
+      "detector": "yolox_tiny@416",
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0
+      }
+    },
+    {
+      "name": "a6-learned-posture",
+      "detector": "yolox_tiny@416",
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds",
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0
+      }
+    },
+    {
+      "name": "a7-all",
+      "detector": "dfine_n@512",
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds"
+    },
+    {
+      "name": "b0-dfine-verification-face-turned",
+      "detector": "dfine_n@512",
+      "min_confidence": 0.55
+    },
+    {
+      "name": "b1-plus-learned",
+      "detector": "dfine_n@512",
+      "min_confidence": 0.55,
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds-b6"
+    },
+    {
+      "name": "b2-plus-learned-walking",
+      "detector": "dfine_n@512",
+      "min_confidence": 0.55,
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds-b6",
+      "overrides": {
+        "cvpipeline.posture.WALK_SPEED": 0.12,
+        "cvpipeline.posture.STILL_SPEED": 0.08
+      }
+    },
+    {
+      "name": "c0-frozen",
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds-b6"
+    },
+    {
+      "name": "a0r-phase9a-today",
+      "detector": "yolox_tiny@416",
+      "overrides": {
+        "cvpipeline.room.VERIFY_HELD": 0,
+        "cvpipeline.room.LOOK_SAME": 0,
+        "cvpipeline.room.VERIFY_FACE": 0,
+        "cvpipeline.pose.TURN_WIDE": 0,
+        "cvpipeline.room.POSTURE_MODEL": null,
+        "cvpipeline.posture.WALK_SPEED": 0.2,
+        "cvpipeline.posture.STILL_SPEED": 0.12
+      }
+    },
+    {
+      "name": "c1-frozen",
+      "posture_folds": "/home/masa84/cv/phase9a1-work/posture-folds-b6"
+    }
+  ]
+}

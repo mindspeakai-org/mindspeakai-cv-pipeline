@@ -59,10 +59,15 @@ def camera_images(index: int, rate: float = RATE) -> Iterator[tuple[int, np.ndar
         capture.release()
 
 
-def video_images(path: Path, rate: float = RATE) -> Iterator[tuple[int, np.ndarray]]:
-    """The same, from a file and as fast as possible. Times are the frames' place in the video."""
+def video_images(
+    path: Path, rate: float = RATE, fps: float | None = None
+) -> Iterator[tuple[int, np.ndarray]]:
+    """The same, from a file and as fast as possible. Times are the frames' place in the video.
+
+    `fps` replaces the frame rate the file declares, for files whose header is wrong.
+    """
     capture = cv2.VideoCapture(str(path))
-    fps = capture.get(cv2.CAP_PROP_FPS)
+    fps = fps or capture.get(cv2.CAP_PROP_FPS)
     if not capture.isOpened() or not fps:
         raise OSError(f"Could not open {path}")
     try:
