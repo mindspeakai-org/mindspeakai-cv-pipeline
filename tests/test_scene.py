@@ -17,6 +17,7 @@ from cvpipeline.scene import (
     SceneDetector,
     camera_status,
     decode,
+    decode_queries,
     split,
     weak_candidates,
 )
@@ -190,7 +191,7 @@ def test_household_categories_are_supported():
 class Fixed:
     """Stands in for the detector, always finding the same things."""
 
-    model, input_size, min_confidence = "fixed", SIZE, 0.35
+    model, input_size, min_confidence, weak_people = "fixed", SIZE, 0.35, 0.1
 
     def __init__(self, *boxes):
         self.boxes = boxes
@@ -215,7 +216,8 @@ def test_observations_keep_their_frame_and_time():
         {"class_id": 0, "label": "person", "bbox": [10, 10, 50, 90], "confidence": 0.81}
     ]
     assert [p["label"] for p in message["pets"]] == ["dog"] and message["objects"] == []
-    assert set(message["metrics"]) == {"inference_ms", "processing_fps"}
+    assert set(message["metrics"]) >= {"inference_ms", "processing_fps"}
+    assert message["metrics"]["detector_ran"] is True
 
 
 def test_camera_status_messages():
@@ -372,3 +374,43 @@ def test_a_camera_is_released(monkeypatch):
     with pytest.raises(OSError, match="stopped"):
         list(camera_images(0, rate=1000))
     assert released == [True, True]
+
+
+def _logit(p):
+    return math.log(p / (1 - p))
+
+
+def test_query_detectors_give_boxes_in_the_frame_and_weak_people_apart():
+    logits = np.full((4, len(scene.LABELS)), _logit(0.01))
+    logits[0, 0] = _logit(0.9)  # a person, centred, half the picture wide
+    logits[1, 0] = _logit(0.3)  # a weak person
+    logits[2, scene.LABELS.index("chair")] = _logit(0.3)  # a chair too weak to report
+    logits[3, scene.LABELS.index("cat")] = logits[3, scene.LABELS.index("dog")] = _logit(0.8)
+    boxes = np.array(
+        [[0.5, 0.5, 0.5, 0.8], [0.1, 0.5, 0.1, 0.4], [0.8, 0.8, 0.2, 0.2], [0.8, 0.2, 0.1, 0.1]]
+    )
+    found = decode_queries(logits, boxes, (640, 480), 0.5)
+    assert [(d.label, d.bbox) for d in found] == [
+        ("person", (160, 48, 480, 432)),
+        ("cat", (480, 72, 544, 120)),  # one query can name two classes
+        ("dog", (480, 72, 544, 120)),
+    ]
+    assert found[0].confidence == pytest.approx(0.9)
+    with_weak = decode_queries(logits, boxes, (640, 480), 0.5, weak_people=0.25)
+    assert sorted(d.label for d in with_weak) == ["cat", "dog", "person", "person"]
+    assert min(d.confidence for d in with_weak) == pytest.approx(0.3)
+
+
+def test_each_detector_scores_on_its_own_scale():
+    yolox = SceneDetector("yolox_tiny")
+    assert (yolox.min_confidence, yolox.weak_people) == (scene.MIN_CONFIDENCE, scene.WEAK_PERSON)
+    dfine = SceneDetector("dfine_n")
+    assert (dfine.min_confidence, dfine.weak_people) == scene.OPERATING["dfine_n"]
+    stricter = SceneDetector("dfine_n", min_confidence=0.7)
+    assert (stricter.min_confidence, stricter.weak_people) == (0.7, scene.OPERATING["dfine_n"][1])
+
+
+def test_the_real_query_detector_finds_nothing_in_an_empty_frame():
+    dfine = SceneDetector("dfine_n", 512)
+    for shape in ((480, 640, 3), (720, 405, 3)):
+        assert dfine.detect(np.full(shape, 128, np.uint8), dfine.weak_people) == []

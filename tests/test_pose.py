@@ -128,3 +128,44 @@ def test_landmarkers_can_be_made_before_they_are_needed(warm):
     made = []
     PoseEstimator(lambda: made.append(FakeLandmarker()) or made[-1], warm=warm)
     assert len(made) == warm
+
+
+class FakeStill:
+    """Looks afresh at each picture; finds a standing body only in pictures turned clockwise,
+    which it tells apart by a white stripe that the clockwise turn moves to the top."""
+
+    def __init__(self, points):
+        self.points, self.shown = points, []
+
+    def detect(self, image):
+        frame = image.numpy_view()
+        self.shown.append(frame.shape[:2])
+        if frame[:2].mean() < 200:
+            return SimpleNamespace(pose_landmarks=[])
+        marks = [SimpleNamespace(x=x, y=y, visibility=v) for x, y, v in self.points]
+        return SimpleNamespace(pose_landmarks=[marks])
+
+    def close(self):
+        pass
+
+
+def test_someone_lying_across_the_picture_is_read_turned():
+    frame = FRAME.copy()
+    box = (100.0, 200.0, 400.0, 300.0)  # three times wider than tall
+    left = int(box[0] - MARGIN * 300)
+    frame[:, left : left + 3] = 255  # the crop's left edge: the top, once turned clockwise
+    still = FakeStill(upright((0.2, 0.05, 0.8, 0.95)))
+    poses = PoseEstimator(lambda: FakeLandmarker(None), still=lambda: still)
+    pose = poses.estimate(frame, "a", box, 1000)
+    assert pose is not None
+    assert len(still.shown) == 2 and still.shown[0][0] > still.shown[0][1]  # turned upright
+    nose, hips = pose.points[0], pose.points[[23, 24]].mean(axis=0)
+    assert nose[0] < hips[0]  # the turned picture's top is the box's left
+    assert box[1] <= nose[1] <= box[3] and box[0] - 50 <= nose[0] <= box[2]
+
+
+def test_an_upright_box_is_never_turned():
+    still = FakeStill(upright())
+    poses = PoseEstimator(lambda: FakeLandmarker(None), still=lambda: still)
+    assert poses.estimate(FRAME, "a", (200.0, 100.0, 300.0, 400.0), 1000) is None
+    assert still.shown == []

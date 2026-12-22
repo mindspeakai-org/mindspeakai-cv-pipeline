@@ -47,6 +47,30 @@ def skeleton(box, posture: str, time: float = 0.0, legs: bool = True, knees: boo
             KNEES: ((0.6, 0.4), (0.64, 0.42)),
             ANKLES: ((0.75, 0.72), (0.8, 0.74)),
         }
+    elif posture == "bending":  # from the side, reaching down: torso level, legs straight
+        joints = {
+            NOSE: (0.05, 0.55),
+            SHOULDERS: ((0.15, 0.4), (0.18, 0.42)),
+            HIPS: ((0.62, 0.3), (0.65, 0.32)),
+            KNEES: ((0.62, 0.64), (0.66, 0.65)),
+            ANKLES: ((0.6, 0.97), (0.66, 0.97)),
+        }
+    elif posture == "bending_slightly":  # torso about 55 degrees from vertical
+        joints = {
+            NOSE: (0.05, 0.25),
+            SHOULDERS: ((0.12, 0.3), (0.15, 0.31)),
+            HIPS: ((0.5, 0.45), (0.53, 0.46)),
+            KNEES: ((0.5, 0.72), (0.53, 0.72)),
+            ANKLES: ((0.5, 0.97), (0.53, 0.97)),
+        }
+    elif posture == "sitting_forward":  # at a table, leaning over it
+        joints = {
+            NOSE: (0.75, 0.15),
+            SHOULDERS: ((0.6, 0.2), (0.63, 0.21)),
+            HIPS: ((0.3, 0.55), (0.33, 0.56)),
+            KNEES: ((0.7, 0.55), (0.73, 0.57)),
+            ANKLES: ((0.7, 0.95), (0.73, 0.97)),
+        }
     elif posture == "lying":
         joints = {
             NOSE: (0.05, 0.4),

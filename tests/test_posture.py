@@ -3,6 +3,7 @@ from human import skeleton
 
 from cvpipeline.pose import Pose
 from cvpipeline.posture import (
+    BENDING,
     HOLD,
     LYING,
     SITTING,
@@ -14,6 +15,7 @@ from cvpipeline.posture import (
     PostureFilter,
     classify,
     combine,
+    read,
     steady,
 )
 from cvpipeline.scene import Detection
@@ -40,6 +42,9 @@ def scaled(box, factor, offset=(0, 0)):
         ("sitting_facing", FACING_BOX, SITTING),
         ("knees_up", (100, 100, 250, 250), SITTING),
         ("lying", LYING_BOX, LYING),
+        ("bending", (100, 100, 260, 260), BENDING),
+        ("bending_slightly", (100, 60, 220, 260), BENDING),
+        ("sitting_forward", SEATED_BOX, SITTING),
     ],
 )
 def test_postures_from_one_pose(posture, box, expected):
@@ -87,6 +92,23 @@ def test_someone_standing_behind_a_sofa_is_not_sitting_on_it():
     assert classify(pose, box, [furniture("couch", (40, 60, 300, 300))]) == UNKNOWN
 
 
+def test_sat_down_at_a_table_with_the_legs_hidden():
+    # Stood at (100, 50)-(160, 250); now the head is 80 lower there, upright, legs hidden
+    stood = UPRIGHT_BOX
+    box = (95, 130, 165, 250)
+    pose = skeleton(box, "standing", legs=False, knees=False)
+    assert read(pose, box).posture == UNKNOWN
+    sat = read(pose, box, stood=stood)
+    assert (sat.posture, sat.reason) == (SITTING, "lowered")
+    # Not lowered enough, gone elsewhere, or merely further away (narrower too): unknown
+    for other in ((95, 90, 165, 250), (300, 130, 370, 250), (115, 130, 145, 250)):
+        assert read(skeleton(other, "standing", legs=False, knees=False), other, stood=stood) == (
+            read(skeleton(other, "standing", legs=False, knees=False), other)
+        )
+    # Knees seen well below the hips: standing behind something, however low the head
+    assert read(skeleton(box, "standing", legs=False), box, stood=stood).posture == UNKNOWN
+
+
 def test_lying_on_a_bed_without_a_wide_box():
     # Seen from the foot of the bed, someone lying down has a box not much wider than tall.
     box = (100, 100, 200, 190)
@@ -95,6 +117,37 @@ def test_lying_on_a_bed_without_a_wide_box():
     pose = Pose(points, 0)
     assert classify(pose, box) == UNKNOWN
     assert classify(pose, box, [furniture("bed", (50, 60, 300, 260))]) == LYING
+
+
+def test_a_bend_needs_straight_legs_in_view():
+    box = (100, 100, 260, 260)
+    # Without the lower legs, a tilted torso could be anything
+    pose = skeleton(box, "bending", legs=False)
+    assert read(pose, box).posture == UNKNOWN
+    # Legs pointing at the camera are too short to say they are straight
+    points = skeleton(box, "bending").points.copy()
+    points[[25, 26, 27, 28], 1] = points[[23, 24], 1].repeat(2) + [10, 10, 25, 25]
+    assert read(Pose(points, 0), box).posture != BENDING
+
+
+def test_lying_along_the_floor_is_not_bending():
+    # Legs along the floor point neither down nor sit level under a raised torso
+    assert classify(skeleton(LYING_BOX, "lying"), LYING_BOX) == LYING
+    lying = skeleton((100, 200, 300, 260), "lying")
+    assert read(lying, (100, 200, 300, 260)).posture == LYING
+
+
+def test_a_reading_says_why_and_on_what():
+    reading = read(skeleton(UPRIGHT_BOX, "standing"), UPRIGHT_BOX)
+    assert (reading.posture, reading.reason) == (STANDING, "legs")
+    assert reading.evidence == pytest.approx(0.95)
+    hidden = read(skeleton(SEATED_BOX, "sitting", legs=False, knees=False), SEATED_BOX)
+    assert (hidden.posture, hidden.reason) == (UNKNOWN, "legs_hidden")
+    sofa = furniture("couch", (60, 150, 400, 330))
+    seat = read(skeleton(SEATED_BOX, "sitting_facing", legs=False, knees=False), SEATED_BOX, [sofa])
+    assert (seat.posture, seat.reason) == (SITTING, "seat")
+    assert seat.evidence < reading.evidence  # furniture is context, not a body seen
+    assert read(None, UPRIGHT_BOX).reason == "no_pose"
 
 
 def test_walking_needs_movement_and_an_upright_body():
@@ -177,3 +230,28 @@ def test_steady_means_the_same_shape_in_the_same_place():
     assert not steady(anchor, (100, 180, 200, 300))  # sat down behind something
     assert not steady(anchor, (180, 100, 280, 300))  # walked away
     assert not steady(None, anchor)
+
+
+def test_standing_and_walking_seen_by_turns_count_as_upright_time():
+    # Moving at about walking pace: each pose is read as one or the other
+    f = PostureFilter(0.0, SITTING)
+    guesses = [STANDING, WALKING, STANDING, WALKING, WALKING, STANDING, WALKING]
+    changes = [f.update(0.2 * i, guess, True) for i, guess in enumerate(guesses)]
+    assert changes[3] == 0.0 and f.state == WALKING  # the last seen, dated from the first
+    # From standing: walking seen on every other pose is believed after the same wait
+    f = PostureFilter(0.0, STANDING)
+    for i in range(6):
+        f.update(0.2 * i, WALKING if i % 2 else STANDING, True)
+    assert f.state == WALKING and f.since == 0.2
+    # but one stray walking pose isn't kept to be added to a later one
+    f = PostureFilter(0.0, STANDING)
+    f.update(0.0, WALKING, True)
+    for i in range(1, 10):
+        f.update(0.2 * i, STANDING, True)
+    f.update(2.0, WALKING, True)
+    assert f.state == STANDING
+    # Anything else seen in between starts the wait again
+    f = PostureFilter(0.0, SITTING)
+    for i, guess in enumerate([STANDING, LYING, WALKING, STANDING]):
+        f.update(0.2 * i, guess, True)
+    assert f.state == SITTING

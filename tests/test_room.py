@@ -5,14 +5,17 @@ a skeleton for whatever posture a box's shape suggests. HUMAN_INTELLIGENCE.md ha
 real recordings.
 """
 
+import json
 from collections import Counter, defaultdict
 
+import cv2
 import numpy as np
 import pytest
 from human import skeleton
 
 from cvpipeline import room as rooms
 from cvpipeline.faces import Face
+from cvpipeline.posture_model import PostureModel, Tree
 from cvpipeline.room import (
     AMBIGUOUS,
     ASSIGNED,
@@ -46,6 +49,12 @@ def standing(x, y=60):
 
 def sitting(x, y=140):
     return (x, y, x + 130, y + 160)
+
+
+@pytest.fixture(autouse=True)
+def rules_alone(monkeypatch):
+    """These tests are of the rules; the learned model is tested where a test turns it on."""
+    monkeypatch.setattr(rooms, "POSTURE_MODEL", None)
 
 
 def posture_of(box):
@@ -91,14 +100,38 @@ class Faces:
             faces.append(Face(box, np.array([who])))
         return faces
 
+    def find_in(self, image, box, least):
+        return self.find(image)
+
     def embed(self, image, face):
         return EMBEDDINGS[int(face.raw[0])]
+
+    def face_in(self, image, box):
+        self.looked += 1
+        return (
+            0.9
+            if any(
+                face.contains(_centre(face.box)) and _holds(box, face.box)
+                for face in self.find(image)
+            )
+            else 0.0
+        )
+
+
+def _centre(face_box):
+    x, y, width, height = face_box
+    return np.array([x + width / 2, y + height / 2])
+
+
+def _holds(box, face_box):
+    x, y = _centre(face_box)
+    return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
 
 GALLERY = {person: EMBEDDINGS[person][None] for person in (1, 2, 3)}
 
 
-def observation(t, people=(), objects=(), weak=()):
+def observation(t, people=(), objects=(), weak=(), confidence=0.9):
     return Observation(
         camera_id="room",
         frame_id=0,
@@ -106,7 +139,7 @@ def observation(t, people=(), objects=(), weak=()):
         source="video",
         frame_width=WIDTH,
         frame_height=HEIGHT,
-        people=[Detection(0, "person", tuple(map(round, b)), 0.9) for b in people],
+        people=[Detection(0, "person", tuple(map(round, b)), confidence) for b in people],
         objects=[Detection(57, label, box, 0.8) for label, box in objects],
         pets=[],
         inference_ms=1.0,
@@ -126,16 +159,32 @@ class Scene:
         self.records, self.events, self.views = [], [], {}
         self.picture = picture
 
-    def play(self, start, end, people=lambda t: [], fps=10, objects=(), skeleton=False):
-        """`people(t)` gives boxes, or (box, face) pairs where face is who it shows, if anyone."""
+    def play(
+        self,
+        start,
+        end,
+        people=lambda t: [],
+        fps=10,
+        objects=(),
+        skeleton=False,
+        weak=None,
+        confidence=0.9,
+    ):
+        """`people(t)` gives boxes, or (box, face) pairs where face is who it shows, if anyone.
+
+        `weak(t)` gives boxes scored under the reporting threshold.
+        """
         for i in range(round((end - start) * fps)):
             t = round(start + i / fps, 3)
             found = [p if isinstance(p[0], tuple) else (p, None) for p in people(t)]
             if self.faces is not None:
                 self.faces.showing = [(box, who) for box, who in found if who is not None]
             picture = self.picture(t) if callable(self.picture) else self.picture
+            weak_boxes = weak(t) if weak else ()
             update = self.room.observe(
-                observation(t, [box for box, _ in found], objects), picture, skeleton
+                observation(t, [box for box, _ in found], objects, weak_boxes, confidence),
+                picture,
+                skeleton,
             )
             self.keep(update)
             self.views[t] = update.view
@@ -286,7 +335,8 @@ def test_scenario_b_one_of_two_seated_people_leaves():
     assert scene.postures(stayed.id)["sitting"] == pytest.approx(29.9 - 0.2, abs=0.01)
     assert scene.postures(went.id)["sitting"] == pytest.approx(15.0 - 0.2, abs=0.01)
     assert scene.postures(went.id)["walking"] > 1.0
-    assert all(v["room"]["occupancy"] == OCCUPIED for t, v in scene.views.items() if t >= 0.2)
+    # Sitting still, they are shown to be people once detected confidently for 0.4 s
+    assert all(v["room"]["occupancy"] == OCCUPIED for t, v in scene.views.items() if t >= 0.4)
 
 
 def test_scenario_c_people_who_cross_are_not_mixed_up():
@@ -362,6 +412,37 @@ def test_after_a_pause_someone_who_has_stood_up_is_not_still_sitting():
     scene.check()
     assert scene.postures()["sitting"] == pytest.approx(9.9 - 0.2, abs=0.01)
     assert scene.views[25.0]["tracks"][0]["posture"]["state"] != "sitting"
+
+
+def test_a_learned_model_reads_what_the_rules_cannot(monkeypatch, tmp_path):
+    # Sitting with legs never seen: the rules can't tell, so the posture is unknown. With a
+    # learned model, which says sitting, the model's word is taken, and said to be its.
+    def legless(image, key, box, time_ms, others=()):
+        return skeleton(box, "sitting", time_ms / 1000, legs=False, knees=False)
+
+    def watch():
+        scene = Scene()
+        scene.poses.estimate = legless
+        scene.play(0, 6, lambda t: [sitting(100)])
+        scene.close()
+        scene.check()
+        return scene
+
+    assert watch().views[5.0]["tracks"][0]["posture"]["state"] == "unknown"
+    always = Tree(
+        np.array([-1]),
+        np.array([-1]),
+        np.array([-2]),
+        np.array([-2.0]),
+        np.array([[0.0, 1.0, 0.0]]),
+    )
+    model = tmp_path / "model.json"
+    model.write_text(
+        json.dumps(PostureModel(("lying", "sitting", "standing"), (always,), 0.5).to_dict())
+    )
+    monkeypatch.setattr(rooms, "POSTURE_MODEL", str(model))
+    posture = watch().views[5.0]["tracks"][0]["posture"]
+    assert (posture["state"], posture["reason"]) == ("sitting", "learned")
 
 
 def test_scenario_d_a_lost_camera_is_a_gap_too():
@@ -563,6 +644,145 @@ def test_someone_vanishing_beside_another_makes_both_uncertain():
     assert [s.ended_by for s in hidden[:-1]] == ["was_hidden"]
 
 
+def test_a_track_back_at_once_but_elsewhere_after_vanishing_beside_someone_starts_afresh():
+    # Two people overlapping: one vanishes for 0.3 s and their track comes back on a box half
+    # its width away. It may be the other person now, so their history isn't carried.
+    def people(t):
+        found = [standing(100)]
+        if t < 5:
+            found.append(standing(130))
+        elif t >= 5.3:
+            found.append(standing(160))
+        return found
+
+    scene = Scene()
+    scene.play(0, 8, people)
+    scene.check()
+    assert [s.ended_by for s in scene.segments(2)[:-1]] == ["was_hidden"]
+
+
+def test_a_track_back_at_once_where_it_vanished_keeps_its_history():
+    def people(t):
+        return [standing(100)] + ([] if 5 <= t < 5.3 else [standing(130)])
+
+    scene = Scene()
+    scene.play(0, 8, people)
+    scene.check()
+    assert len(scene.segments(2)) == 1
+
+
+def test_vanishing_beside_someone_is_judged_by_where_they_were_seen():
+    # Moving away when lost, they are expected further on, no longer beside the other: but
+    # beside them is where they vanished, and either may be who is seen next.
+    def people(t):
+        found = [standing(100)]
+        if t < 5:
+            found.append(standing(135 if t < 4.7 else round(135 + (t - 4.6) * 30)))
+        elif t >= 7:
+            found.append(standing(170))
+        return found
+
+    scene = Scene()
+    scene.play(0, 10, people)
+    scene.check()
+    assert [s.ended_by for s in scene.segments(1)[:-1]] == ["beside_hidden"]
+    assert [s.ended_by for s in scene.segments(2)[:-1]] == ["was_hidden"]
+
+
+def through_a_door(away):
+    """Someone recognised walks up to a door, opens it and goes through; another comes out
+    after `away` seconds."""
+
+    def people(t):
+        if t < 9:
+            return [(standing(round(max(300 - max(t - 4, 0) * 50, 100))), 1)]
+        return [(standing(round(100 + (t - 9 - away) * 50)), None)] if t >= 9 + away else []
+
+    return people
+
+
+def test_someone_else_coming_through_the_door_does_not_take_the_name():
+    scene = Scene(faces=True)
+    scene.play(0, 15, through_a_door(3))
+    scene.check()
+    named, *later = [s for s in scene.stored(Segment).values()]
+    assert named.person_id == 1 and named.ended_at == 8900  # when they were last seen
+    assert later and all(s.person_id is None for s in later)
+    assert scene.views[14.9]["tracks"][0]["identity"]["person_id"] is None
+
+
+def test_someone_sitting_still_and_missed_for_a_while_keeps_their_name():
+    scene = Scene(faces=True)
+    scene.play(0, 14, lambda t: [] if 5 <= t < 8 else [(sitting(100), 1 if t < 5 else None)])
+    scene.check()
+    (only,) = scene.segments(1)
+    assert only.person_id == 1 and only.ended_at is None
+
+
+@pytest.mark.parametrize("away", [0.6, 1.0, 1.9])
+def test_a_face_that_does_not_match_takes_the_name_away_after_a_short_absence(away):
+    """Too short to be sure they left: the face of whoever came back decides."""
+    before = through_a_door(away)
+    scene = Scene(faces=True)
+    scene.play(0, 15, lambda t: [(b, STRANGER_FACE if t >= 9 else f) for b, f in before(t)])
+    scene.check()
+    named, *later = scene.stored(Segment).values()
+    assert named.person_id == 1 and named.ended_by == "not_recognised"
+    assert named.ended_at <= 9000 + away * 1000 + 100  # from when they came, not when noticed
+    assert later and all(s.person_id is None for s in later)
+    assert scene.views[14.9]["tracks"][0]["identity"]["status"] == STRANGER
+
+
+def test_whoever_takes_the_seat_of_someone_named_does_not_take_the_name():
+    def people(t):
+        if t < 8:
+            return [(sitting(100), 1)]
+        return [(sitting(110), STRANGER_FACE)] if t >= 12 else []
+
+    scene = Scene(faces=True)
+    scene.play(0, 20, people)
+    scene.check()
+    assert scene.views[19.9]["tracks"][0]["identity"]["person_id"] is None
+    (named,) = [s for s in scene.stored(Segment).values() if s.person_id == 1]
+    assert named.ended_at <= 12_100
+
+
+def test_someone_standing_where_another_stood_before_the_camera_stopped_is_new():
+    scene = Scene(faces=True)
+    scene.play(0, 10, lambda t: [(standing(100), 1)])
+    scene.play(30, 40, lambda t: [(standing(110), None)])  # 20 seconds without pictures
+    scene.check()
+    named, *later = scene.stored(Segment).values()
+    assert named.person_id == 1 and named.ended_at == 9900
+    assert later and all(s.person_id is None for s in later)
+
+
+def test_a_poor_look_or_two_after_a_short_absence_does_not_cost_the_name():
+    def people(t):
+        if 8 <= t < 9:
+            return []
+        return [(standing(100), STRANGER_FACE if 9 <= t < 10 else 1)]
+
+    scene = Scene(faces=True)
+    scene.play(0, 20, people)
+    scene.check()
+    (only,) = scene.segments(1)
+    assert only.person_id == 1 and only.ended_at is None
+
+
+def test_a_slow_computer_does_not_make_everyone_look_as_if_they_had_left():
+    """Frames further apart than a short absence, with someone in every one of them."""
+    scene = Scene(faces=True)
+    scene.play(0, 60, lambda t: [(standing(100), 1)], fps=1)
+    before = scene.faces.looked
+    scene.play(60, 120, lambda t: [(standing(100), 1)], fps=1)
+    (only,) = scene.segments(1)
+    assert only.person_id == 1 and only.ended_at is None
+    assert scene.faces.looked - before <= 31  # every 2 seconds, not at every frame
+    scene.play(121.5, 130, lambda t: [(standing(100), 1)], fps=1)  # a hiccup is no absence
+    assert len(scene.segments(1)) == 1
+
+
 def test_someone_appearing_beside_another_makes_them_uncertain():
     scene = Scene()
     scene.play(0, 10, lambda t: [sitting(100)] + ([sitting(180)] if t >= 5 else []))
@@ -573,7 +793,7 @@ def test_someone_appearing_beside_another_makes_them_uncertain():
 def test_a_missed_detection_does_not_empty_the_room():
     scene = Scene()
     scene.play(0, 10, lambda t: [] if t in (3.0, 6.0, 6.1) else [sitting(100)])
-    assert {v["room"]["occupancy"] for t, v in scene.views.items() if t > 0.1} == {OCCUPIED}
+    assert {v["room"]["occupancy"] for t, v in scene.views.items() if t >= 0.4} == {OCCUPIED}
     scene.close()
     assert len(scene.segments(1)) == 1
     assert scene.postures()["sitting"] == pytest.approx(9.9 - 0.2, abs=0.01)  # misses bridged
@@ -594,10 +814,10 @@ def test_open_intervals_are_saved_now_and_then():
 
 def test_skeletons_are_sent_only_when_asked_for():
     scene = Scene()
-    scene.play(0, 1, lambda t: [standing(100)])
-    assert scene.views[0.9]["tracks"][0]["pose"] == {"available": True}
-    scene.play(1, 2, lambda t: [standing(100)], skeleton=True)
-    points = scene.views[1.9]["tracks"][0]["pose"]["points"]
+    scene.play(0, 2, lambda t: [standing(100)])
+    assert scene.views[1.9]["tracks"][0]["pose"].keys() == {"available", "age"}
+    scene.play(2, 3, lambda t: [standing(100)], skeleton=True)
+    points = scene.views[2.9]["tracks"][0]["pose"]["points"]
     assert len(points) == 33 and len(points[11]) == 3
 
 
@@ -613,6 +833,16 @@ def test_a_turning_camera_is_not_someone_walking():
     moving.play(0, 4, lambda t: [standing(100 + 100 * t)])
     moving.close()
     assert moving.postures()["walking"] > 2.5
+
+
+def test_a_pan_is_measured_in_full_past_someone_on_a_soft_picture():
+    # A soft picture, like a room's walls, with someone masked out: phase correlation read
+    # this 2 pixels a frame as 0.3.
+    soft = cv2.GaussianBlur(PICTURE, (0, 0), 8)
+    scene = Scene(picture=lambda t: np.roll(soft, round(20 * t), axis=1))
+    scene.play(0, 3, lambda t: [standing(100 + 20 * t)])
+    assert scene.room._camera[0] == pytest.approx(58, abs=3)  # 29 frames of 2 pixels
+    assert abs(scene.room._camera[1]) < 1
 
 
 def test_someone_crossing_a_plain_room_is_not_taken_for_the_camera_moving():
@@ -756,3 +986,395 @@ def test_someone_out_of_sight_has_no_pose_and_no_negative_time():
     [track] = scene.views[3.9]["tracks"]
     assert not track["observed"] and track["pose"] == {"available": False}
     assert track["posture"]["seconds"] >= 0
+
+
+# Verification: a confirmed track counts as a person only once it has shown it is one
+
+
+def test_a_coat_scored_as_a_person_for_a_moment_is_never_counted():
+    # Weak boxes on a hanging coat throughout, scored above the threshold for three frames, as
+    # on GMDCSA24 subject 2's door. It never moves.
+    coat = standing(500)
+    reported = lambda t: 3.0 <= t < 3.3  # noqa: E731
+    scene = Scene()
+    scene.play(
+        0, 20, lambda t: [coat] if reported(t) else [], weak=lambda t: [] if reported(t) else [coat]
+    )
+    scene.close()
+    assert not scene.stored(Segment) and not scene.stored(Interval)
+    assert scene.kinds() == [
+        "monitoring_started",
+        "room_empty",
+        "coverage_ended",
+        "monitoring_stopped",
+    ]
+    assert all(v["tracks"] == [] for v in scene.views.values())
+    assert scene.views[5.0]["candidates"][0]["track_id"] == 1
+    assert scene.views[5.0]["room"]["unverified"] == 1
+    # A candidate holds the room's state uncertain for a while, then it is taken for a thing
+    assert scene.views[12.0]["room"]["occupancy"] == UNCERTAIN
+    assert scene.views[13.5]["room"]["occupancy"] == EMPTY
+    assert scene.poses.released == [("session", 1)]
+
+
+def test_someone_walking_in_is_shown_as_soon_as_they_move():
+    scene = Scene()
+    scene.play(0, 3, lambda t: [standing(50 + 150 * t)])
+    shown = min(t for t, v in scene.views.items() if v["tracks"])
+    assert shown <= 0.7  # confirmed at 0.2 s, then 0.3 of their height
+    scene.close()
+    [segment] = scene.segments(1)
+    assert segment.started_at == 0
+
+
+def test_someone_sitting_still_is_counted_from_when_first_seen_once_shown():
+    scene = Scene()
+    scene.play(0, 5, lambda t: [sitting(100)])
+    assert min(t for t, v in scene.views.items() if v["tracks"]) == 0.4  # detected confidently
+    assert scene.views[0.3]["candidates"] and not scene.views[0.4]["candidates"]
+    scene.close()
+    scene.check()
+    [segment] = scene.segments(1)
+    assert segment.started_at == 0
+    assert [e.at for e in scene.events if e.kind == "person_observed"] == [0]
+    assert scene.postures()["sitting"] == pytest.approx(4.9 - 0.2, abs=0.01)
+    assert scene.kinds()[:3] == ["monitoring_started", "person_observed", "room_occupied"]
+
+
+def test_a_box_kept_up_by_weak_boxes_alone_is_not_shown_to_be_a_person():
+    # Reported for its first 0.3 s, then only weakly, then gone: never detected confidently for
+    # long enough, and it never moved.
+    box = sitting(300)
+    scene = Scene()
+    scene.play(
+        0, 8, lambda t: [box] if t < 0.3 else [], weak=lambda t: [box] if 0.3 <= t < 4 else []
+    )
+    scene.close()
+    assert not scene.stored(Segment)
+    assert all(not v["tracks"] for v in scene.views.values())
+
+
+def test_someone_still_but_moving_their_arms_is_shown_once_the_picture_changes():
+    # Detected only moderately well, as people often are at a distance, and keeping still: the
+    # picture inside the box changing is what shows a body there.
+    box = sitting(300)
+
+    def picture(t):
+        if t < 2:
+            return PICTURE
+        changed = PICTURE.copy()
+        changed[150:230, 380:420] = 255  # an arm raised, inside the box
+        return changed
+
+    scene = Scene(picture=picture)
+    scene.play(0, 4, lambda t: [box], confidence=0.6)
+    assert not scene.views[1.9]["tracks"] and scene.views[1.9]["candidates"]
+    assert scene.views[2.0]["tracks"][0]["verified_by"] == "changed"
+    scene.close()
+    [segment] = scene.segments(1)
+    assert segment.started_at == 0  # counted from when first seen
+
+
+def test_a_still_thing_detected_moderately_is_never_counted():
+    scene = Scene()
+    scene.play(0, 15, lambda t: [sitting(300)], confidence=0.6)
+    scene.close()
+    assert not scene.stored(Segment)
+    assert scene.views[14.9]["candidates"][0]["seconds"] == pytest.approx(14.9)
+    assert scene.views[14.9]["room"]["occupancy"] == EMPTY  # taken for a thing after a while
+
+
+def test_a_thing_that_later_moves_is_followed_from_then():
+    # Sitting perfectly still, detected moderately, for longer than a candidate gets: taken for
+    # a thing, nothing kept. Then they get up and walk: followed from then on, not before.
+    def people(t):
+        return [sitting(300)] if t < 14 else [standing(300 + 80 * (t - 14))]
+
+    scene = Scene()
+    scene.play(0, 18, people, confidence=0.6)
+    scene.close()
+    scene.check()
+    assert scene.views[12.0]["candidates"] and not scene.views[12.0]["tracks"]
+    [segment] = scene.segments(1)
+    assert 14_000 <= segment.started_at <= 14_500
+    assert scene.views[17.0]["tracks"][0]["verified_by"] == "moved"
+    assert sum(scene.postures().values()) < 4.0
+
+
+def test_someone_asleep_and_still_is_counted_by_their_face():
+    # Lying still, detected only moderately: neither moving nor confident, but a face shows.
+    lying = (100, 300, 400, 380)
+    scene = Scene(faces=True)
+    scene.play(0, 3, lambda t: [(lying, STRANGER_FACE)], confidence=0.6)
+    scene.close()
+    scene.check()
+    [track] = scene.views[2.0]["tracks"]
+    assert track["verified_by"] == "face"
+    [segment] = scene.segments(1)
+    assert segment.started_at <= 600  # counted from soon after first seen
+
+
+def test_clothes_whose_box_flickers_in_size_are_not_counted():
+    # A coat on a hook: its box keeps jumping between the whole coat and its lower half, with
+    # the bottom where it was. Flicker, not someone standing up or sitting down.
+    def coat(t):
+        return [(500, 40, 560, 300)] if round(t * 10) % 2 else [(500, 170, 560, 300)]
+
+    scene = Scene()
+    scene.play(0, 12, coat, confidence=0.5)
+    scene.close()
+    assert not scene.views[11.0]["tracks"]
+    assert scene.segments(1) == []
+
+
+def test_sitting_down_at_a_table_that_hides_the_legs():
+    # Standing at the table, legs seen; then sitting down behind it: the box's top drops and no
+    # leg is seen again. On the way down, poses still read standing (as on real footage), each
+    # box a little shorter: where they stood must not follow the box down.
+    def poses(image, key, box, time_ms, others=()):
+        t = time_ms / 1000
+        return skeleton(box, "standing", t, legs=t < 5.6, knees=t < 5.6)
+
+    def people(t):
+        if t < 5:
+            return [standing(300)]
+        if t < 5.6:  # on the way down: 220, 200 and 180 pixels tall
+            top = 80 + 20 * int((t - 5) / 0.2)
+            return [(298, top, 362, 300)]
+        return [(294, 150, 366, 300)]  # seated, legs behind the table
+
+    scene = Scene()
+    scene.poses.estimate = poses
+    scene.play(0, 15, people)
+    scene.close()
+    scene.check()
+    assert scene.views[14.0]["tracks"][0]["posture"]["state"] == "sitting"
+    assert scene.postures()["sitting"] == pytest.approx(15 - 5.6, abs=0.8)
+    # Someone who never stood in view, legs hidden, is still unknown rather than guessed
+    scene = Scene()
+    scene.poses.estimate = lambda image, key, box, time_ms, others=(): skeleton(
+        box, "standing", time_ms / 1000, legs=False, knees=False
+    )
+    scene.play(0, 10, lambda t: [(294, 150, 366, 300)])
+    scene.close()
+    assert scene.views[9.0]["tracks"][0]["posture"]["state"] == "unknown"
+
+
+def test_a_saved_interval_cut_to_nothing_is_corrected(monkeypatch):
+    # What is still going on is saved now and then. Here someone sits down just as someone else
+    # appears beside them: their segment is split, the new standing interval is saved, then the
+    # sitting it turns out to be is dated from the split, leaving the standing interval empty.
+    # The saved copy must be corrected, or two postures overlap in the history.
+    monkeypatch.setattr(rooms, "CHECKPOINT", 0.05)  # save at every frame
+
+    def people(t):
+        found = [standing(100) if t < 5 else sitting(100)]
+        if t >= 5:
+            found.append(sitting(180))
+        return found
+
+    scene = Scene()
+    scene.play(0, 10, people)
+    scene.close()
+    scene.check()
+    assert "appeared_beside" in [s.ended_by for s in scene.segments(1)]
+
+
+# Phase 9B: recognised again, and who someone probably is by their clothes
+
+RED, BLUE = (40, 40, 200), (190, 90, 30)
+
+
+def dressed(*people):
+    """The room's picture with people in it. `people` are (box at time t, colour of clothes)."""
+
+    def picture(t):
+        image = PICTURE.copy()
+        for where, colour in people:
+            box = where(t)
+            if box is not None:
+                x1, y1, x2, y2 = (round(v) for v in box)
+                image[max(0, y1) : y2, max(0, x1) : x2] = colour
+        return image
+
+    return picture
+
+
+def likely(view, track_id):
+    [track] = [t for t in view["tracks"] if t["track_id"] == track_id]
+    found = track["identity"]["likely"]
+    return found and found["person_id"]
+
+
+def cross(t):
+    """Two people stand apart for 4 s, pass each other, and stand apart again from 7 s."""
+    moved = 110 * min(max(t - 4, 0), 3)
+    return standing(100 + moved), standing(430 - moved)
+
+
+def crossing(colours, faces=lambda t: (None, None)):
+    first, second = colours
+    scene = Scene(
+        faces=True,
+        picture=dressed((lambda t: cross(t)[0], first), (lambda t: cross(t)[1], second)),
+    )
+    scene.play(0, 12, lambda t: list(zip(cross(t), faces(t), strict=True)))
+    return scene
+
+
+def test_people_who_crossed_are_probably_who_is_dressed_like_them():
+    """Each is recognised, then they cross with their faces turned away."""
+    scene = crossing((RED, BLUE), lambda t: (1, 2) if t < 3 else (None, None))
+    before, after = scene.views[3.5], scene.views[11.9]
+    assert {t["identity"]["person_id"] for t in before["tracks"]} == {1, 2}
+    who = {t["identity"]["likely"]["person_id"]: t["bbox"][0] for t in after["tracks"]}
+    assert who[1] > 400 and who[2] < 130  # they changed places
+    assert all(t["identity"]["person_id"] is None for t in after["tracks"])
+    scene.close()
+    scene.check()
+    late = [s for s in scene.stored(Segment).values() if s.started_at > 5000]
+    assert late and all(s.person_id is None for s in late)  # the history doesn't guess
+
+
+def test_nobody_is_their_own_rival():
+    """They cross before anyone is recognised, are recognised, and cross back."""
+
+    def there_and_back(t):
+        moved = 110 * min(max(t - 2, 0), 3) - 110 * min(max(t - 9, 0), 3)
+        return standing(100 + moved), standing(430 - moved)
+
+    def faces(t):
+        return (1, 2) if 6 < t < 8 else (None, None)
+
+    scene = Scene(
+        faces=True,
+        picture=dressed(
+            (lambda t: there_and_back(t)[0], RED), (lambda t: there_and_back(t)[1], BLUE)
+        ),
+    )
+    scene.play(0, 14, lambda t: list(zip(there_and_back(t), faces(t), strict=True)))
+    assert {t["identity"]["person_id"] for t in scene.views[8.5]["tracks"]} == {1, 2}
+    who = {t["identity"]["likely"]["person_id"]: t["bbox"][0] for t in scene.views[13.9]["tracks"]}
+    assert who[1] < 130 and who[2] > 400
+
+
+def test_people_dressed_alike_who_crossed_stay_nobody():
+    scene = crossing((RED, RED), lambda t: (1, 2) if t < 3 else (None, None))
+    assert all(t["identity"]["likely"] is None for t in scene.views[11.9]["tracks"])
+
+
+def test_someone_unknown_who_crosses_does_not_take_a_name():
+    """Only the one in red was ever recognised."""
+    scene = crossing((RED, BLUE), lambda t: (1, None) if t < 3 else (None, None))
+    found = {t["bbox"][0] > 300: t["identity"]["likely"] for t in scene.views[11.9]["tracks"]}
+    assert found[True]["person_id"] == 1 and found[False] is None
+
+
+def test_a_face_settles_who_someone_probably_is():
+    scene = crossing((RED, BLUE), lambda t: (1, 2) if t < 3 else (1, 2) if t > 9 else (None, None))
+    assert any(t["identity"]["likely"] for t in scene.views[8.9]["tracks"])
+    after = scene.views[11.9]["tracks"]
+    assert {t["bbox"][0] > 300: t["identity"]["person_id"] for t in after} == {True: 1, False: 2}
+    assert all(t["identity"]["likely"] is None for t in after)
+    scene.check()
+
+
+def test_a_strangers_face_takes_a_probable_name_away():
+    scene = crossing(
+        (RED, BLUE),
+        lambda t: (1, 2) if t < 3 else (STRANGER_FACE, None) if t > 9 else (None, None),
+    )
+    [red] = [t for t in scene.views[8.9]["tracks"] if t["bbox"][0] > 300]
+    assert red["identity"]["likely"]["person_id"] == 1
+    [red] = [t for t in scene.views[11.9]["tracks"] if t["bbox"][0] > 300]
+    assert red["identity"]["likely"] is None and red["identity"]["status"] == STRANGER
+
+
+def test_a_probable_name_does_not_last_without_a_face(monkeypatch):
+    monkeypatch.setattr(rooms, "LIKELY_WITHIN", 5.0)
+    monkeypatch.setattr(rooms, "LIKELY_FOR", 5.0)
+    scene = crossing((RED, BLUE), lambda t: (1, 2) if t < 3 else (None, None))
+    assert any(t["identity"]["likely"] for t in scene.views[8.9]["tracks"])
+    assert not any(t["identity"]["likely"] for t in scene.views[11.9]["tracks"])
+
+
+def test_someone_deleted_is_not_probably_anyone():
+    scene = crossing((RED, BLUE), lambda t: (1, 2) if t < 3 else (None, None))
+    scene.gallery.pop(1)
+    scene.keep(scene.room.forget_person(1))
+    scene.play(12, 13, lambda t: list(cross(t)))
+    assert {likely(scene.views[12.9], t["track_id"]) for t in scene.views[12.9]["tracks"]} == {
+        None,
+        2,
+    }
+
+
+def test_someone_who_leaves_and_comes_back_is_recognised_again():
+    scene = Scene(faces=True)
+    scene.play(0, 5, lambda t: [(sitting(100), 1)])
+    scene.play(5, 20)
+    scene.play(20, 25, lambda t: [(standing(500), 1)])
+    scene.close()
+    scene.check()
+    named = [s for s in scene.stored(Segment).values() if s.person_id == 1]
+    assert [s.started_at for s in named] == [0, 20_000]
+    assert named[0].ended_by == "left_view"
+
+
+def test_how_sure_a_name_is_and_when_the_face_was_last_seen():
+    scene = Scene(faces=True)
+    scene.play(0, 3, lambda t: [(sitting(100), 1)])
+    scene.play(3, 5, lambda t: [sitting(100)])
+    [track] = scene.views[4.9]["tracks"]
+    assert track["identity"]["confidence"] == 1.0 and track["identity"]["alike"] == 1.0
+    assert 1000 <= track["identity"]["face_seen"] < 3000
+
+
+def test_faces_that_are_not_clear_do_not_make_a_stranger():
+    """0.35 alike to someone enrolled: more than strangers are, less than a match."""
+    vague = 0.35 * EMBEDDINGS[1] + np.sqrt(1 - 0.35**2) * EMBEDDINGS[9]
+    scene = Scene(faces=True)
+    scene.faces.embed = lambda image, face: vague
+    scene.play(0, 6, lambda t: [(sitting(100), 1)])
+    [segment] = scene.segments(1)
+    assert segment.person_id is None and segment.status == UNIDENTIFIED
+
+
+@pytest.mark.parametrize(("away", "expected"), [(3, 1), (8, None)])
+def test_clothes_only_bridge_a_moment_out_of_sight(away, expected):
+    """Someone in red goes out of sight and someone in red appears elsewhere, their face hidden.
+    After a moment that is probably them. After longer they have left, and it could be anyone."""
+
+    def where(t):
+        return standing(100) if t < 5 else standing(450) if t >= 5 + away else None
+
+    scene = Scene(faces=True, picture=dressed((where, RED)))
+    scene.play(0, 20, lambda t: [(where(t), 1 if t < 5 else None)] if where(t) else [])
+    [track] = scene.views[19.9]["tracks"]
+    assert track["identity"]["person_id"] is None
+    assert likely(scene.views[19.9], track["track_id"]) == expected
+
+
+def test_someone_dressed_only_somewhat_alike_who_appears_is_not_them():
+    """In red like the one who just went out of sight, but with blue trousers."""
+
+    def where(t):
+        return standing(100) if t < 5 else None
+
+    def legs(t):
+        if t < 8:
+            return None
+        x1, y1, x2, y2 = standing(450)
+        return (x1, y1 + 0.5 * (y2 - y1), x2, y2)
+
+    def newcomer(t):
+        return standing(450) if t >= 8 else None
+
+    scene = Scene(faces=True, picture=dressed((where, RED), (newcomer, RED), (legs, BLUE)))
+    scene.play(
+        0,
+        20,
+        lambda t: [(standing(100), 1)] if t < 5 else [(standing(450), None)] if t >= 8 else [],
+    )
+    [track] = scene.views[19.9]["tracks"]
+    assert track["identity"]["likely"] is None
