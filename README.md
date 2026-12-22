@@ -61,6 +61,7 @@ that, run the whole project from the main repository.
 | `faces.py`, `identity.py` | Whose face it is, and keeping track of them |
 | `live.py`, `session.py` | Turn a live camera into steady answers |
 | `scene.py` | Find people, household objects and pets in a frame, with no training |
+| `tracking.py`, `pose.py`, `posture.py`, `room.py` | Follow each person, their body points and posture, and the room's history |
 | `device.py`, `bundle.py` | Run on a device with no server |
 | `models.py` | Download and check the pretrained models |
 
@@ -210,6 +211,32 @@ cvdevice benchmark-scene a.mp4          # load time, speed, CPU and memory on th
 How well and how fast it works, and why it was chosen, is in the main repository's
 [PERCEPTION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/PERCEPTION.md).
 `evaluation/scene_coco.py` and `evaluation/scene_videos.py` repeat those measurements.
+
+## Following people
+
+`room.py` follows the people in a camera's view over a monitoring session: a track number for each,
+their posture (sitting, standing, walking, lying or unknown) and for how long, who they are when
+an enrolled face or the owner says so, and the room's state. It reads the observations `Scene`
+makes, so the detector still runs once a frame.
+
+```python
+from cvpipeline.faces import FaceReader
+from cvpipeline.pose import PoseEstimator
+from cvpipeline.room import Room
+
+room = Room("session-1", PoseEstimator(), FaceReader(), gallery=lambda: faces_by_person)
+step = room.observe(scene.observe(bgr_image, timestamp_ms), bgr_image)
+step.view  # what to show: the room, each person, events
+step.records  # what to keep: segments, posture and room intervals, events
+room.camera("paused")  # nothing is counted until frames come again
+room.close()  # ends everything and gives the last records
+```
+
+`tracking.py` is the tracker (ByteTrack-style), `pose.py` runs MediaPipe's pose landmarker on each
+person's box, and `posture.py` turns body points into postures. The main repository's
+[HUMAN_INTELLIGENCE.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/HUMAN_INTELLIGENCE.md)
+explains them and how well they work; `evaluation/human.py` and `evaluation/human_speed.py` repeat
+the measurements.
 
 ## Running on a device
 
