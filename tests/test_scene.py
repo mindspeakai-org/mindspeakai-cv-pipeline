@@ -192,11 +192,12 @@ class Fixed:
     """Stands in for the detector, always finding the same things."""
 
     model, input_size, min_confidence, weak_people = "fixed", SIZE, 0.35, 0.1
+    weak_objects = 0.2
 
     def __init__(self, *boxes):
         self.boxes = boxes
 
-    def detect(self, bgr, weak_people=None):
+    def detect(self, bgr, weak_people=None, weak_objects=None):
         return found(*self.boxes, weak=weak_people)
 
 

@@ -14,7 +14,9 @@ Conventions shared by everything that reads an Observation:
   class. Anything below the detector's `min_confidence` is left out. Weaker person boxes, down to
   its `weak_people`, are kept apart in `weak_people` for a tracker, which uses them only to
   continue people it already follows. They are never sent or counted. Detectors score
-  differently, so each has its own pair (OPERATING), chosen on development footage.
+  differently, so each has its own pair (OPERATING), chosen on development footage. Weaker boxes
+  of the things in TRACKED, down to WEAK_OBJECT, are kept the same way in `weak_objects`: a
+  bottle half covered by a hand scores far lower than the same bottle on a table.
 - `timestamp_ms` is when the frame was captured. From a camera that is milliseconds since the
   Unix epoch, by the capturing device's clock. From a recorded video it is the frame's position
   in the video, so results line up with the footage.
@@ -53,6 +55,22 @@ PETS = frozenset({"cat", "dog"})
 # COCO's furniture, electronic, appliance, kitchen, food, accessory and indoor groups. Vehicles,
 # street furniture, sports gear and wild animals are dropped: indoors they are only mistakes.
 HOUSEHOLD = frozenset(LABELS[24:29] + LABELS[39:56] + LABELS[56:80])
+# The things followed from frame to frame (`objects`), and what each is called there.
+TRACKED = {
+    "bottle": "bottle",
+    "cup": "cup",
+    "wine glass": "glass",
+    "cell phone": "phone",
+    "laptop": "laptop",
+    "book": "book",
+    "backpack": "backpack",
+    "remote": "remote",
+    "chair": "chair",
+    "couch": "sofa",
+    "dining table": "table",
+    "bed": "bed",
+}
+_TRACKED_IDS = np.array([LABELS.index(label) for label in TRACKED])
 
 # Model name -> the input size it was trained at, in pixels. All share one output format.
 DETECTORS = {
@@ -74,6 +92,7 @@ WEAK_PERSON = 0.1  # person boxes from here up to MIN_CONFIDENCE may continue a 
 # and 0.25 keeps about as many weak boxes as YOLOX-Tiny keeps at 0.1. Detectors not listed were
 # only benchmarked, which sweeps its own thresholds.
 OPERATING = {"dfine_n": (0.55, 0.25)}
+WEAK_OBJECT = 0.2  # boxes of TRACKED things from here up may continue one already followed
 SCHEDULES = ("always", "every_2", "every_3", "motion", "uncertainty", "adaptive")
 NMS_OVERLAP = 0.45  # boxes of one class overlapping more than this are the same thing
 SAME_ANIMAL = 0.85  # a cat and a dog overlapping this much are one animal, called both
@@ -111,6 +130,7 @@ class Observation:
     processing_fps: float | None  # frames analysed a second, lately; None until there are two
     # Person boxes too weak to report, for a tracker only. Not part of the dictionary form.
     weak_people: list[Detection] = field(default_factory=list)
+    weak_objects: list[Detection] = field(default_factory=list)  # and boxes of TRACKED things
     # Whether the detector ran on this frame (False when scheduled skip carried tracking forward).
     detector_ran: bool = True
     detector_reason: str = "always"
@@ -119,6 +139,7 @@ class Observation:
     def to_dict(self) -> dict:
         found = asdict(self)
         found.pop("weak_people")
+        found.pop("weak_objects")
         metrics = {
             name: found.pop(name)
             for name in (
@@ -177,6 +198,7 @@ class SceneDetector:
         least, weak = OPERATING.get(model, (MIN_CONFIDENCE, WEAK_PERSON))
         self.min_confidence = least if min_confidence is None else min_confidence
         self.weak_people = min(weak, self.min_confidence)
+        self.weak_objects = min(WEAK_OBJECT, self.min_confidence)
         self._cells, self._strides = _grid(size)
         # Reusable buffers avoid allocating new resize/letterbox arrays every frame.
         self._square = np.full((size, size, 3), _PAD, dtype=np.uint8)
@@ -188,11 +210,17 @@ class SceneDetector:
         for _ in range(max(0, frames)):
             self.detect(blank)
 
-    def detect(self, bgr: np.ndarray, weak_people: float | None = None) -> list[Detection]:
+    def detect(
+        self,
+        bgr: np.ndarray,
+        weak_people: float | None = None,
+        weak_objects: float | None = None,
+    ) -> list[Detection]:
         """Everything found in a BGR image, strongest first.
 
-        With `weak_people`, person boxes down to that score are included as well. Everything at
-        `min_confidence` or more is exactly what it would be without them.
+        With `weak_people`, person boxes down to that score are included as well, and with
+        `weak_objects` boxes of the things in TRACKED. Everything at `min_confidence` or more is
+        exactly what it would be without them.
         """
         if not (
             isinstance(bgr, np.ndarray)
@@ -207,7 +235,7 @@ class SceneDetector:
             self._net.setInput(_stretch(bgr, self.input_size, self._stretched))
             logits, boxes = self._net.forward(["logits", "pred_boxes"])
             return decode_queries(
-                logits[0], boxes[0], (width, height), self.min_confidence, weak_people
+                logits[0], boxes[0], (width, height), self.min_confidence, weak_people, weak_objects
             )
         scale = min(self.input_size / height, self.input_size / width)
         self._net.setInput(_letterbox(bgr, self.input_size, scale, self._square))
@@ -220,6 +248,7 @@ class SceneDetector:
             (width, height),
             self.min_confidence,
             weak_people,
+            weak_objects,
         )
 
 
@@ -265,6 +294,7 @@ def decode_queries(
     frame: tuple[int, int],
     min_confidence: float,
     weak_people: float | None = None,
+    weak_objects: float | None = None,
 ) -> list[Detection]:
     """Turn a DETR model's queries (class logits, and boxes as centre and size in shares of the
     image) into boxes in the frame. A query may name several classes; each one that is likely
@@ -277,6 +307,12 @@ def decode_queries(
         query = np.concatenate([query, weak])
         class_ids = np.concatenate([class_ids, np.zeros(len(weak), int)])
         lowest = weak_people
+    if weak_objects is not None and weak_objects < min_confidence:
+        things = scores[:, _TRACKED_IDS]
+        weak, columns = np.nonzero((things >= weak_objects) & (things < min_confidence))
+        query = np.concatenate([query, weak])
+        class_ids = np.concatenate([class_ids, _TRACKED_IDS[columns]])
+        lowest = min(lowest, weak_objects)
     if query.size == 0:
         return []
     width, height = frame
@@ -294,12 +330,13 @@ def decode(
     frame: tuple[int, int],
     min_confidence: float,
     weak_people: float | None = None,
+    weak_objects: float | None = None,
 ) -> list[Detection]:
     """Turn YOLOX's rows of [x, y, w, h, objectness, 80 class scores] into boxes in the frame.
 
-    Person boxes down to `weak_people` are kept too, if it is given. Overlapping boxes are thinned
-    strongest first, so a weak box never removes a stronger one: the boxes at `min_confidence` or
-    more are the same either way.
+    Person boxes down to `weak_people` are kept too, if it is given, and boxes of the things in
+    TRACKED down to `weak_objects`. Overlapping boxes are thinned strongest first, so a weak box
+    never removes a stronger one: those at `min_confidence` or more are the same either way.
     """
     scores = output[:, 4:5] * output[:, 5:]
     class_ids = scores.argmax(axis=1)
@@ -309,6 +346,9 @@ def decode(
     if weak_people is not None and weak_people < min_confidence:
         wanted |= (class_ids == 0) & (confidence >= weak_people)
         lowest = weak_people
+    if weak_objects is not None and weak_objects < min_confidence:
+        wanted |= np.isin(class_ids, _TRACKED_IDS) & (confidence >= weak_objects)
+        lowest = min(lowest, weak_objects)
     keep = np.flatnonzero(wanted)
     if keep.size == 0:
         return []
@@ -617,17 +657,19 @@ class Scene:
         height, width = bgr.shape[:2]
         if decision.run:
             start = time.perf_counter()
-            found = self.detector.detect(bgr, self.detector.weak_people)
+            found = self.detector.detect(bgr, self.detector.weak_people, self.detector.weak_objects)
             took = (time.perf_counter() - start) * 1000
             least = self.detector.min_confidence
             people, objects, pets = split([d for d in found if d.confidence >= least])
             weak = weak_candidates(found, least, objects)
+            faint = [d for d in found if d.confidence < least and d.label in TRACKED]
             self._last_objects, self._last_pets = objects, pets
             self._last_detector_ms = timestamp_ms
             age_ms = 0
         else:
             took = 0.0
             people, objects, pets, weak = [], list(self._last_objects), list(self._last_pets), []
+            faint = []
             age_ms = max(0, timestamp_ms - (self._last_detector_ms or timestamp_ms))
         observation = Observation(
             camera_id=self.camera_id,
@@ -642,6 +684,7 @@ class Scene:
             inference_ms=round(took, 1),
             processing_fps=self._rate.tick(),
             weak_people=weak,
+            weak_objects=faint,
             detector_ran=decision.run,
             detector_reason=decision.reason,
             detector_age_ms=age_ms,

@@ -244,6 +244,24 @@ person's box, and `posture.py` turns body points into postures. The main reposit
 explains them and how well they work; `evaluation/human.py` and `evaluation/human_speed.py` repeat
 the measurements.
 
+## What people do with things
+
+With `Room(..., hands=HandReader(), interactions=True)` the room also follows things (bottles, cups,
+phones, books, furniture and so on) and says who reaches for, picks up, holds, carries, drinks from
+and puts down which, and why it thinks so. It is off unless asked for, so other measurements are
+unchanged.
+
+| File | What it does |
+|---|---|
+| `objects.py` | Follows things from frame to frame, and tells what was seen from what was not |
+| `hands.py` | Reads the fingers of one hand, only when it is near something, and only if the hand is that person's |
+| `interactions.py` | What is between people and things over the last seconds, and what they are doing |
+
+They work on boxes, body points and times alone, with rules that can be read. The main repository's
+[ACTION_RECOGNITION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/ACTION_RECOGNITION.md)
+explains them. `evaluation/actions.py VIDEO` prints what is recognised in a video, and with `--speed`
+what it costs.
+
 ## Running on a device
 
 The device needs a camera, this package and a **bundle**: the trained models, names and enrolled
