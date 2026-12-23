@@ -1,7 +1,8 @@
 """Made-up people using made-up things, for testing interactions without models or footage.
 
 A `Person` is a body facing the camera whose hands go where a script says; a thing is a box, a
-name and a confidence. `Stage` plays both to `Interactions`, frame by frame.
+name and a confidence. `Stage` plays both to `Interactions`, frame by frame. `Pictures` and
+`Moves` stand in for the video model and the movement forest, and say what a test has them say.
 """
 
 import numpy as np
@@ -9,6 +10,7 @@ import numpy as np
 from cvpipeline.interactions import Interactions, Seen
 from cvpipeline.pose import Pose
 from cvpipeline.scene import Detection
+from cvpipeline.video_actions import FRAMES, LEAST, OTHER, Answer
 
 WIDTH, HEIGHT = 960, 540
 SCALE = 91  # pixels: the body scale of the person drawn here
@@ -99,9 +101,46 @@ class Person:
         )
 
 
+class Pictures:
+    """Says `says`, or `says(who, t)`, of anybody it was shown for long enough: scores by kind."""
+
+    problem, loaded, took = None, True, 8.5
+
+    def __init__(self, says):
+        self.says = says
+        self.shown = {}  # when the pictures of each were taken
+        self.forgot = []
+
+    def show(self, who, at, image):
+        self.shown.setdefault(who, []).append(at)
+
+    def answer(self, who):
+        times = self.shown.get(who, [])[-FRAMES:]
+        if len(times) < LEAST:
+            return None
+        scores = self.says(who, times[-1]) if callable(self.says) else self.says
+        rest = {OTHER: 1 - sum(scores.values())}
+        return Answer(times[0], times[-1], len(times), {**scores, **rest}, (("a class", 0.5),))
+
+    def forget(self, who):
+        self.shown.pop(who, None)
+        self.forgot.append(who)
+
+
+class Moves:
+    """Gives every movement the same shares, and none of what isn't named."""
+
+    def __init__(self, **shares):
+        self.given = {"hand_to_mouth": 0.0, "combing_hair": 0.0, "waving": 0.0, **shares}
+        self.given["other"] = 1 - sum(self.given.values())
+
+    def shares(self, movement):
+        return self.given
+
+
 class Stage:
-    def __init__(self, hands=None):
-        self.told = Interactions(hands)
+    def __init__(self, hands=None, **more):
+        self.told = Interactions(hands, **more)
         self.notes = []
         self.ended = []
         self.now = 0.0

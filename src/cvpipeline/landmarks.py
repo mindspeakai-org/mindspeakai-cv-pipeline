@@ -1,6 +1,6 @@
 """The landmark data for one clip, and how it is stored."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +36,12 @@ class ClipLandmarks:
     @property
     def duration(self) -> float:
         return self.frames / self.fps
+
+    def between(self, start: float, end: float) -> "ClipLandmarks":
+        """Only the part from `start` to `end`, in seconds."""
+        part = slice(max(0, round(start * self.fps)), max(0, round(end * self.fps)))
+        kept = {name: getattr(self, name)[part] for name in ("pose", "pose_world", "hands")}
+        return replace(self, **kept, people=self.people[part])
 
     def save(self, path: Path) -> None:
         np.savez_compressed(path, **self.__dict__)

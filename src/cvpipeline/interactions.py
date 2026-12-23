@@ -3,8 +3,13 @@
 `Interactions` is given, frame by frame, the people being followed with their latest body points
 (`room`, `pose`) and the things being followed (`objects`). It remembers a few seconds of where
 each hand and thing was, and from that alone says what is going on. There is no learned model
-here: every action is a list of `signs`, each seen, not seen, or impossible to check in this
+in this: every action is a list of `signs`, each seen, not seen, or impossible to check in this
 view. How many were seen is told with it, and is a count, never a probability.
+
+That is one of its `Paths`, and by itself it is Phase 9C. With the others switched on, it also looks
+closer for things where a hand is (`closer`), and hears what somebody's movement and pictures of
+them come to (`fusion`), so that a drink can be told when no bottle is found. Those need models. One
+that can't be loaded is done without.
 
 What the picture can't show is not claimed:
 
@@ -23,15 +28,38 @@ the room's watched seconds, so nothing depends on the frame rate. Positions are 
 (`objects`): where they would be had the camera never moved.
 """
 
+import time
 import uuid
-from collections import deque
+from collections import Counter, deque
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from . import movement_model
+from .classifier import UNSURE, Classifier
+from .closer import CloserLook
+from .fusion import (
+    FAIR,
+    MOVEMENT,
+    PICTURES,
+    STRONG,
+    SURE,
+    THINGS,
+    WEAK,
+    Case,
+    Judgement,
+    Paths,
+    Visit,
+    backed,
+    support,
+    weighed,
+)
 from .hands import LEFT, RIGHT, SIDES, Hand, HandReader
+from .movement import LONGEST_LEARNED, UPPER, body_scale, describe, inside_only, measure, swings
 from .objects import CONTAINERS, LOST, STATIONARY, Item, Items
 from .pose import VISIBLE, Pose
+from .video_actions import EVERY, LEAD, OTHER, VideoReader, picture
 
 # MediaPipe's pose points: per side, the wrist and the rough points of the hand
 NOSE, EARS, MOUTH = 0, (7, 8), (9, 10)
@@ -40,7 +68,6 @@ WRIST = {LEFT: 15, RIGHT: 16}
 HAND_POINTS = {LEFT: (15, 17, 19), RIGHT: (16, 18, 20)}
 FACE = slice(0, 11)
 HIPS = (23, 24)
-UPPER = 25  # the points kept: down to the hips
 
 # What someone does, for as long as it lasts
 HOLDING, CARRYING, DRINKING = "holding", "carrying", "drinking"
@@ -49,17 +76,29 @@ READING, AT_LAPTOP = "reading", "using_laptop"
 WAVING, HAND_AT_FACE = "waving", "hand_at_face"
 TO_MOUTH, AT_HEAD = "hand_to_mouth", "hand_moving_at_head"
 REACHING = "reaching"  # shown while it happens; kept as an event
+# Told only with the paths of Phase 9D
+EATING, COMBING, HAND_AT_EAR = "eating", "combing_hair", "hand_at_ear"
+HAND_AT_MOUTH = "hand_at_mouth"  # to eat, drink or smoke: it can't be told which
+CUSTOM = "custom"  # an activity taught at home; its name is the category
 ACTIONS = (
     HOLDING, CARRYING, DRINKING, PHONE_AT_EAR, WITH_PHONE, READING, AT_LAPTOP, WAVING,
-    HAND_AT_FACE, TO_MOUTH, AT_HEAD,
+    HAND_AT_FACE, TO_MOUTH, AT_HEAD, EATING, COMBING, HAND_AT_EAR, HAND_AT_MOUTH, CUSTOM,
 )  # fmt: skip
 # The one to show when several go on at once, most telling first
 FOREMOST = (
-    DRINKING, PHONE_AT_EAR, TO_MOUTH, AT_HEAD, WAVING, WITH_PHONE, READING, AT_LAPTOP, REACHING,
-    CARRYING, HOLDING, HAND_AT_FACE,
+    CUSTOM, DRINKING, EATING, COMBING, PHONE_AT_EAR, TO_MOUTH, AT_HEAD, WAVING, WITH_PHONE, READING,
+    AT_LAPTOP, HAND_AT_MOUTH, HAND_AT_EAR, REACHING, CARRYING, HOLDING, HAND_AT_FACE,
 )  # fmt: skip
-STRONG, FAIR, WEAK = "strong", "fair", "weak"
+PLAIN = (HOLDING, CARRYING, HAND_AT_FACE)  # said less about what someone has been doing
+# What movement and pictures can tell together, and how it is put
+JUDGED = {
+    DRINKING: "drinking",
+    EATING: "eating",
+    COMBING: "hair being combed or brushed",
+    HAND_AT_MOUTH: "eating, drinking or smoking, and can't tell which",
+}
 BOTH = "both"
+THINGS_ONLY = Paths(closer=False, movement=False, video=False)  # Phase 9C
 
 MEMORY = 15.0  # seconds of body points and distances kept
 FRESH = 0.35  # seconds for which a hand or a box is where it was last seen
@@ -94,6 +133,25 @@ WAVE = 0.3  # a wave goes at least this far to each side
 # have, and otherwise (it has it, or is at the face), when they only confirm what is known
 HAND_EVERY, HAND_SETTLED = 0.3, 1.0
 ANY_HAND = 0.3  # seconds between looks at anybody's: with several people they take turns
+# A closer look for what is in a hand: this long after the last, twice as long after each that
+# showed nothing new, up to the longest; and never two hands sooner than this one after the other
+LOOK_EVERY, LOOK_LONGEST, ANY_LOOK = 0.6, 4.0, 0.3
+BUSY = 0.5  # body scales a hand moved over the last second and a half, to be worth it
+RAISED_HAND = 1.6  # body scales from the nose within which a hand may be up to something there
+MOVES_EVERY = 0.5  # seconds between looks at how somebody moves
+VOTES, ENOUGH, STILL = 5, 4, 2  # of the last answers on taught activities: to begin, and to go on
+# Watching somebody with the video model: while a hand is up, and for this long after. Whoever has
+# a hand out of view may have it up, so they are watched for a while every so often. With both in
+# view and down there is nothing to see. And no more people than this at once
+WATCH_ON, BACKGROUND, BACKGROUND_FOR, WATCHED = 2.0, 10.0, 4.0, 2
+AT_EAR, EAR_SECONDS = 0.55, 1.5
+# "Touched their face" waits this long while the video model may still see what for, and this long
+# with a hand by the ear, where it may stay
+WAIT_FOR_PICTURES, WAIT_BY_EAR = 1.2, 1.6
+LINGER = 2.0  # seconds the pictures may be less sure of something for, while the hand stays
+# And what may be between one time a hand comes up and the next for it to be the same: a bite, or a
+# stroke of the brush, follows another. Whoever puts a cup down has drunk
+BETWEEN = {EATING: 6.0, COMBING: 3.0}
 
 
 @dataclass(frozen=True)
@@ -131,10 +189,12 @@ class Doing:
     signs: tuple[Sign, ...] = ()
     faint: bool = False  # it rests on something not seen happening
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    level: str | None = None  # how well supported, where several kinds of evidence were weighed
+    source: str = THINGS  # the paths it was told from, joined by "+"
 
     @property
     def quality(self) -> str:
-        return quality(self.signs, self.faint)
+        return self.level or quality(self.signs, self.faint)
 
 
 @dataclass(frozen=True)
@@ -152,10 +212,11 @@ class Note:
     faint: bool = False
     doing: str | None = None  # the Doing it begins or ends
     seconds: float | None = None  # how long that lasted
+    level: str | None = None
 
     @property
     def quality(self) -> str | None:
-        return quality(self.signs, self.faint) if self.signs else None
+        return self.level or (quality(self.signs, self.faint) if self.signs else None)
 
 
 @dataclass(eq=False)
@@ -194,6 +255,8 @@ class Arm:
     hand_due: float = 0.0
     hand_place: np.ndarray | None = None  # where the picture was then
     lowered: float = 0.0  # when it was last seen well away from the mouth
+    look_due: float = 0.0  # when to look closer at it again
+    look_wait: float = LOOK_EVERY
 
 
 @dataclass(eq=False)
@@ -203,6 +266,10 @@ class Latch:
     since: float
     last: float
     doing: Doing | None = None
+    hand: str | None = None  # and the signs, when it was last seen
+    signs: tuple[Sign, ...] = ()
+    pictures: bool | None = None  # what the video model said of it, once it had something to say
+    visit: Visit | None = None  # the hand's, that it is told of
 
 
 @dataclass(eq=False)
@@ -218,6 +285,15 @@ class Body:
     box: tuple = ()
     latches: dict = field(default_factory=dict)  # by kind and thing
     mouthfuls: deque = field(default_factory=deque)  # when an empty hand came to the mouth
+    case: Case = field(default_factory=Case)  # what movement and pictures make of them
+    moves_due: float = 0.0
+    votes: deque = field(default_factory=lambda: deque(maxlen=VOTES))  # on taught activities
+    pictures: deque = field(default_factory=lambda: deque(maxlen=LEAD))  # the latest
+    picture_due: float = 0.0
+    raised_at: float = -np.inf  # when a hand was last up at the head
+    watched: str | None = None  # the segment the video model has been shown, while it is
+    background_at: float = -np.inf  # when it last began to be shown them only in case
+    done: Doing | None = None  # the last thing they did that was more than having or touching
 
     def point(self, index: int, clock: float, within: float = FRESH) -> np.ndarray | None:
         """Where a body point is, or None if it isn't seen or that was too long ago."""
@@ -240,7 +316,24 @@ class Body:
 class Interactions:
     """One room's people and things. Not safe to share between threads."""
 
-    def __init__(self, hands: HandReader | None = None):
+    def __init__(
+        self,
+        hands: HandReader | None = None,
+        paths: Paths = THINGS_ONLY,
+        closer: CloserLook | None = None,
+        video: VideoReader | None = None,
+        taught: Classifier | None = None,
+        moves: movement_model.MovementModel | None = None,
+    ):
+        # What is switched on, and what is taught at home, may be changed at any time. It counts
+        # from the next frame
+        self.paths = self._on = paths
+        self.taught = self._learned = taught
+        self._moves = moves  # None: the one shipped
+        self._closer, self._video = closer, video
+        self.looks = 0  # closer looks in the latest frame
+        self.costs: dict[str, float] = {}  # milliseconds the latest frame took, by path
+        self._look_due = 0.0
         self.items = Items()
         self._ended: list[Doing] = []  # not yet taken, to be kept
         self.hands_read = 0  # in the latest frame
@@ -267,6 +360,13 @@ class Interactions:
         self._notes = []
         self._clock, self._camera = clock, np.array(camera, float)
         boxes = [p.box for p in people if p.observed]
+        self.looks = self.hands_read = 0
+        self.costs = {}
+        if self.paths != self._on or self.taught is not self._learned:
+            self._switch()
+        if found is not None and self.paths.objects and self.paths.closer:
+            with self._timed("closer_ms"):
+                found = [*found, *self._look_closer(people, image)]
         if found is None:
             self.items.skip(clock, camera)
         else:
@@ -276,24 +376,66 @@ class Interactions:
                 self._gone(item)
         for person in people:
             self._follow(person, image.shape[1::-1])
-        self._read_hand(image)
-        for body in self._bodies.values():
-            self._reach(body)
-        self._take(found is not None, image, boxes)
-        for body in self._bodies.values():
-            for arm in body.arms.values():
-                if arm.hold is not None:
-                    self._keep(body, arm)
+        if self.paths.objects:
+            self._read_hand(image)
+            for body in self._bodies.values():
+                self._reach(body)
+            self._take(found is not None, image, boxes)
+            for body in self._bodies.values():
+                for arm in body.arms.values():
+                    if arm.hold is not None:
+                        self._keep(body, arm)
+        if self.paths.bodies:
+            for body in self._bodies.values():
+                self._follow_case(body)
+        if self.paths.movement:
+            with self._timed("movement_ms"):
+                for body in self._bodies.values():
+                    self._measure(body)
+        if self.paths.video:
+            with self._timed("video_ms"):
+                self._watch_people(people, image)
         for body in self._bodies.values():
             self._act(body)
         self._announce()
         return self._notes
+
+    @contextmanager
+    def _timed(self, name: str):
+        began = time.perf_counter()
+        yield
+        self.costs[name] = 1000 * (time.perf_counter() - began)
+
+    def _switch(self) -> None:
+        """Ways of recognising were switched on or off: what was told from one that is off now
+        ends, and evidence is gathered afresh."""
+        paths = self._on = self.paths
+        if self.taught is not self._learned:
+            self._learned = self.taught
+            for body in self._bodies.values():
+                latch = body.latches.pop((CUSTOM, None), None)
+                if latch is not None:
+                    self._finish(latch, latch.last, body)
+        on = {THINGS: paths.objects, MOVEMENT: paths.movement, PICTURES: paths.video}
+        for body in self._bodies.values():
+            self._begin_anew(body)
+            for arm in body.arms.values():
+                if not paths.objects:
+                    arm.going.clear()
+                    if arm.hold is not None:
+                        self._drop(body, arm, "lost")
+            for (kind, item), latch in list(body.latches.items()):
+                told_from = latch.doing.source.split("+") if latch.doing is not None else ()
+                stays = paths.objects if item is not None else all(on[path] for path in told_from)
+                if not stays:
+                    self._finish(body.latches.pop((kind, item)), latch.last, body, item, lost=True)
 
     def leave(self, track_id: int, at: float) -> None:
         """Someone is no longer followed: what they were doing ended when they were last seen."""
         body = self._bodies.pop(track_id, None)
         if body is None:
             return
+        self._begin_anew(body)
         for latch in body.latches.values():
             self._finish(latch, at)
         for arm in body.arms.values():
@@ -320,6 +462,8 @@ class Interactions:
         body = self._bodies.get(track_id)
         if body is None:
             return
+        self._begin_anew(body)
+        body.done = None
         body.segment_id = segment_id
         for latch in body.latches.values():
             if latch.doing is not None:
@@ -341,8 +485,10 @@ class Interactions:
         """How soon someone's next pose is needed to follow what their hands do, in seconds, or
         None if it makes no difference."""
         body = self._bodies.get(track_id)
-        if body is None or not self._watch:
+        if body is None or not (self.paths.objects and self._watch or self.paths.bodies):
             return None
+        if self._clock - body.raised_at <= 1.0:
+            return 0.0  # whatever is in the hand, seen or not
         for arm in body.arms.values():
             close = any(g and g[-1][1] <= NEAR for g in arm.gaps.values())
             if arm.hold is not None or close:
@@ -371,14 +517,12 @@ class Interactions:
         if not person.fresh or person.pose is None:
             return
         points = person.pose.points[:UPPER].astype(float).copy()
-        # The model guesses where a head or a hand outside the picture would be, quite surely
-        outside = (points[:, :2] <= 0) | (points[:, :2] >= np.array(size) - 1)
-        points[outside.any(axis=1), 2] = 0
+        inside_only(points, size)
         points[:, :2] -= self._camera
         body.points.append((self._clock, points))
         _trim(body.points, self._clock - MEMORY)
         height = person.box[3] - person.box[1]
-        body.scales.append((self._clock, _scale(points, height)))
+        body.scales.append((self._clock, body_scale(points, height)))
         _trim(body.scales, self._clock - 5.0)
         body.scale = float(np.median([s for _, s in body.scales]))
         # With the head out of view the model puts a small one on the chest, or on a hand
@@ -387,6 +531,54 @@ class Interactions:
             points[FACE, 2] = 0
         for arm in body.arms.values():
             self._follow_hand(body, arm, points)
+
+    def _follow_case(self, body: Body) -> None:
+        """Whether a hand is up at the head, with what in it: what movement and pictures are
+        heard about."""
+        clock = self._clock
+        if not body.points or body.points[-1][0] != clock or body.scale <= 0:
+            return
+        nose, mouth = body.point(NOSE, clock), body.middle(MOUTH, clock)
+        for side in SIDES:
+            hand = body.palm(side, clock, 0.0)
+            if hand is None or mouth is None:
+                body.case.follow(clock, side, None)
+                continue
+            if nose is not None and np.hypot(*(hand - nose)) <= RAISED_HAND * body.scale:
+                body.raised_at = clock
+            gap = float(np.hypot(*(hand - mouth))) / body.scale
+            thing = self._in_hand(body, side)
+            raised = thing is not None and thing.category in CONTAINERS
+            raised = raised and bool(self._at_mouth(body, thing, body.arms[side]))
+            body.case.follow(clock, side, gap, self._elbow(body, side, clock), thing, raised)
+
+    def _in_hand(self, body: Body, side: str) -> Item | None:
+        """What is seen to be in a hand, or right at it and not where it stood."""
+        if not self.paths.objects:
+            return None
+        for arm in body.arms.values():
+            if arm.hold is not None and (arm.side == side or arm.hold.both):
+                return arm.hold.item
+        hand = body.palm(side, self._clock)
+        near = {
+            item: (gaps[-1][1], np.hypot(*(np.array(item.trail[-1][1:]) - hand)))
+            for item, gaps in body.arms[side].gaps.items()
+            if item.observed and gaps and gaps[-1][0] == self._clock and gaps[-1][1] <= TOUCH
+            and not self._where_it_rests(item)
+        }  # fmt: skip
+        return min(near, key=near.get, default=None)
+
+    def _begin_anew(self, body: Body) -> None:
+        """Forget what movement and pictures made of someone: it may be someone else from now."""
+        if body.watched is not None:
+            self._video.forget(body.watched)
+        body.watched = None
+        body.case = Case()
+        body.votes.clear()
+        body.pictures.clear()
+        body.raised_at = -np.inf
+        for latch in body.latches.values():
+            latch.visit = latch.pictures = None
 
     def _follow_hand(self, body: Body, arm: Arm, points: np.ndarray) -> None:
         if points[WRIST[arm.side], 2] < VISIBLE:
@@ -445,6 +637,8 @@ class Interactions:
                 since=begins,
                 until=max(begins, doing.until),
             )
+        self._begin_anew(body)
+        body.done = None
         body.segment_id = person.segment_id
         body.points.clear()
         body.scales.clear()
@@ -463,7 +657,6 @@ class Interactions:
 
     def _read_hand(self, image: np.ndarray) -> None:
         """Look at the fingers of the one hand for which it matters most, if any is due."""
-        self.hands_read = 0
         if self._hands is None or self._clock < self._hands_due:
             return
         due = []
@@ -510,6 +703,148 @@ class Interactions:
         box = (x1 - moved[0], y1 - moved[1], x2 - moved[0], y2 - moved[1])
         round_it = hand.grasp != "open" and hand.tips_in(box, 0.1 * body.scale) >= 3
         return True if round_it else None
+
+    # Things too small for the whole picture
+
+    def _look_closer(self, people: list[Seen], image: np.ndarray) -> list:
+        """What a second look finds by the one hand that has waited longest for it, if any is due.
+        It comes before things are followed, so its hand is where this very frame's pose has it."""
+        if self._closer is None or self._clock < self._look_due:
+            return []
+        due = []
+        for person in people:
+            body = self._bodies.get(person.track_id)
+            if body is None or body.segment_id != person.segment_id or body.scale <= 0:
+                continue
+            if not person.fresh or person.pose is None:
+                continue
+            points = person.pose.points
+            for side, arm in body.arms.items():
+                if points[WRIST[side], 2] < VISIBLE:
+                    continue
+                seen = [i for i in HAND_POINTS[side] if points[i, 2] >= VISIBLE]
+                hand = points[seen, :2].mean(axis=0)
+                if not self._busy_hand(body, arm, hand, points):
+                    arm.look_wait = LOOK_EVERY
+                elif self._known_by(arm):  # a look as soon as that is no longer seen
+                    arm.look_wait, arm.look_due = LOOK_EVERY, self._clock
+                elif arm.look_due <= self._clock:
+                    due.append((arm.look_due, body, arm, hand))
+        if not due:
+            return []
+        _, body, arm, hand = min(due, key=lambda entry: entry[0])
+        found = self._closer.look(image, hand, body.scale)
+        self.looks = int(found is not None)
+        if any(not self.items.follows(thing) for thing in found or []):
+            # Again at once: it takes a few sightings to be believed
+            arm.look_wait, arm.look_due = LOOK_EVERY, self._clock
+        else:
+            arm.look_due = self._clock + arm.look_wait
+            arm.look_wait = min(2 * arm.look_wait, LOOK_LONGEST)
+            self._look_due = self._clock + ANY_LOOK
+        return found or []
+
+    def _busy_hand(self, body: Body, arm: Arm, hand: np.ndarray, points: np.ndarray) -> bool:
+        """Whether a hand does something that a thing may be part of: it is up at the head, or has
+        just moved by itself."""
+        up = points[NOSE, 2] >= VISIBLE and (
+            np.hypot(*(hand - points[NOSE, :2])) <= RAISED_HAND * body.scale
+        )
+        if up:
+            return True
+        lately = [p for p in arm.trail if self._clock - p[0] <= 1.5]
+        if len(lately) < 3:
+            return False
+        path = np.array(lately)[:, 1:]
+        by_itself = path[:, :2] - path[:, 2:]
+        by_itself = by_itself[np.isfinite(by_itself).all(axis=1)]
+        return len(by_itself) >= 3 and bool(
+            np.hypot(*np.ptp(by_itself, axis=0)) >= BUSY * body.scale
+        )
+
+    def _known_by(self, arm: Arm) -> bool:
+        """Whether what is in a hand, or at it, is being seen without looking closer."""
+        lately = self._clock - 0.4
+        if arm.hold is not None:
+            return arm.hold.item.last_seen >= lately
+        return any(g and g[-1][1] <= TOUCH and i.last_seen >= lately for i, g in arm.gaps.items())
+
+    # Movement and pictures
+
+    def _measure(self, body: Body) -> None:
+        """How someone has been moving, now and then, and what that looks like."""
+        if body.seen_at != self._clock or self._clock < body.moves_due or body.scale <= 0:
+            return
+        body.moves_due = self._clock + MOVES_EVERY
+        signals = measure(body.points, self._clock, body.scale)
+        movement = describe(signals)
+        if signals.known < 1.0 or not movement.seen:
+            body.case.moved(self._clock, None, {})
+            body.votes.append((self._clock, UNSURE))
+            return
+        moves = self._moves or movement_model.shipped()
+        body.case.moved(self._clock, movement, moves.shares(movement))
+        if self.taught is not None and signals.known >= LONGEST_LEARNED:
+            [found] = self.taught.predict(movement.learned[None])
+            body.votes.append((self._clock, found.label))
+
+    def _watch_people(self, people: list[Seen], image: np.ndarray) -> None:
+        """Show the video model whoever has a hand up, and now and then somebody else. It works by
+        itself, so what it says now is about a moment ago."""
+        video, clock = self._video, self._clock
+        if video is None or video.problem is not None:
+            return
+        self.costs["video_model_ms"] = video.took  # for one picture, beside the frames
+        fresh = []
+        for person in people:
+            body = self._bodies[person.track_id]
+            if body.watched is not None:
+                body.case.saw(video.answer(body.watched))
+            if not person.observed or clock + 1e-6 < body.picture_due or body.scale <= 0:
+                continue
+            if not body.points or clock - body.points[-1][0] > FRESH:
+                continue
+            # Where the pose model puts them, even outside the picture: so was the head taught
+            neck = body.points[-1][1][[*SHOULDER.values()], :2].mean(axis=0)
+            others = [p.box for p in people if p is not person]
+            shown = picture(image, neck + self._camera, body.scale, person.box, others)
+            if shown is None:
+                continue
+            body.picture_due = max(body.picture_due + EVERY, clock)
+            body.pictures.append((clock, shown))
+            fresh.append(body)
+        chosen = self._to_watch()
+        for body in self._bodies.values():
+            if body not in chosen:
+                if body.watched is not None:
+                    video.forget(body.watched)
+                    body.watched = None
+            elif body.watched is None or body.case.lost_on(clock):
+                body.watched = body.segment_id
+                body.case.answers.clear()  # those were about something else
+                video.forget(body.watched)
+                for at, shown in body.pictures:  # from just before the hand was up
+                    video.show(body.watched, at, shown)
+            elif body in fresh:
+                video.show(body.watched, *body.pictures[-1])
+
+    def _to_watch(self) -> list[Body]:
+        """Whose pictures are worth looking at: hands that are up, those watched already first, so
+        that nobody is left half way. If there is room, those with a hand out of view in turn."""
+        clock = self._clock
+        there = [b for b in self._bodies.values() if b.pictures and clock - b.seen_at <= FRESH]
+        up = [b for b in there if clock - b.raised_at <= WATCH_ON]
+        up = sorted(up, key=lambda b: (b.watched is None, -b.raised_at))[:WATCHED]
+        if len(up) == WATCHED:
+            return up
+        hidden = [b for b in there if b not in up and not b.case.elsewhere(clock - 1.0, clock)]
+        turn = [b for b in hidden if clock - b.background_at <= BACKGROUND_FOR][:1]
+        if not turn:
+            turn = [b for b in hidden if clock - b.background_at >= BACKGROUND]
+            turn = sorted(turn, key=lambda b: b.background_at)[:1]
+            for body in turn:
+                body.background_at = clock
+        return up + turn
 
     # Reaching
 
@@ -933,15 +1268,21 @@ class Interactions:
                     self._finish(body.latches.pop(key), latch.last, body, key[1])
             return
         holds = [arm.hold for arm in body.arms.values() if arm.hold is not None]
-        for hold in holds:
-            self._carry(body, hold)
-            if hold.item.category in CONTAINERS:
-                self._drink(body, hold)
-        for item in self.items.confirmed():
-            if item.category in CONTAINERS and all(hold.item is not item for hold in holds):
-                self._drink_unheld(body, item)
-        self._use(body, holds)
-        self._gestures(body, holds)
+        if self.paths.objects:
+            for hold in holds:
+                self._carry(body, hold)
+                if hold.item.category in CONTAINERS:
+                    self._drink(body, hold)
+            for item in self.items.confirmed():
+                if item.category in CONTAINERS and all(hold.item is not item for hold in holds):
+                    self._drink_unheld(body, item)
+            self._use(body, holds)
+        if self.paths.video:
+            self._judge(body)
+        if self.paths.objects or self.paths.movement:
+            self._gestures(body, holds)
+        if self.paths.movement:
+            self._as_taught(body)
 
     def _during(
         self,
@@ -954,32 +1295,78 @@ class Interactions:
         hand: str | None = None,
         signs=None,
         faint: bool = False,
+        *,
+        wait: float = 0.0,
+        pictures: bool | None = None,
+        since: float | None = None,
+        at: float | None = None,
+        level: str | None = None,
+        source: str = THINGS,
+        category: str | None = None,
     ) -> Latch | None:
         """Follow whether something is going on: it counts once it lasted `dwell`, and ends once
         it hasn't been seen for `linger`. `on` is None when this frame can't tell, which ends it
-        only after longer. `signs` makes the signs of it, given the latch."""
-        key = (kind, item)
+        only after longer. `signs` makes the signs of it, given the latch.
+
+        It isn't told before `wait` seconds have passed, though it may be over by then. `pictures`
+        is what the video model says of what the rules found. What is only found out afterwards
+        went on from `since` and was last seen `at`, and brings its own `level`."""
+        key, clock = (kind, item), self._clock
         latch = body.latches.get(key)
         if on:
             if latch is None:
-                latch = body.latches[key] = Latch(self._clock, self._clock)
-            latch.last = self._clock
-            made = signs(latch) if signs else ()
-            if latch.doing is None and self._clock - latch.since >= dwell:
-                doing = self._begin(body, kind, item, hand, latch.since, made, faint, latch)
-                name = "drinking_started" if kind == DRINKING else "carrying"
-                if kind not in (DRINKING, CARRYING):
-                    name = "activity"
-                self._note(name, latch.since, latch.since, body, item, hand, made, faint, doing)
-            elif latch.doing is not None:
-                latch.doing.until, latch.doing.signs = self._clock, made
-                latch.doing.hand = hand
-        elif latch is not None:
+                began = clock if since is None else since
+                latch = body.latches[key] = Latch(began, began)
+            latch.last = max(latch.last, clock if at is None else at)
+            latch.hand, latch.signs = hand, signs(latch) if signs else ()
+        if latch is None:
+            return None
+        if pictures is not None:
+            latch.pictures = pictures
+        made = latch.signs
+        if level is None and latch.pictures is not None:
+            level = weighed(quality(made, faint), latch.pictures)
+            source = f"{source}+{PICTURES}" if latch.pictures else source
+            made = (*made, Sign(f"In the pictures it looks like {JUDGED[kind]}", latch.pictures))
+        lasted = latch.last - latch.since >= dwell
+        waiting = latch.doing is None and lasted and clock - latch.since < wait
+        if latch.doing is not None and (on or pictures is False):  # also if that is what ends it
+            doing = latch.doing
+            doing.until, doing.signs, doing.hand = latch.last, made, latch.hand
+            doing.level, doing.source = level, source
+        elif latch.doing is None and lasted and not waiting and (on or wait):
+            told = self._told_before(body, kind, item, latch)
+            doing = self._begin(
+                body, kind, item, latch.hand, latch.since, made, faint, latch, level, source,
+                category,
+            )  # fmt: skip
+            if told is not None:  # the same, now known better
+                doing.id = told.id
+            if told is None or told.kind != kind:
+                name = "drinking_started" if kind == DRINKING else "activity"
+                self._note(
+                    name, latch.since, latch.since, body, item, latch.hand, made, faint, doing
+                )
+        if not on and not waiting:
             allowed = linger if on is False else max(linger, 1.5)
-            if self._clock - latch.last > allowed:
+            if clock - latch.last > allowed:
                 self._finish(body.latches.pop(key), latch.last, body, item)
                 return None
         return latch
+
+    def _told_before(self, body: Body, kind: str, item: Item | None, latch: Latch) -> Doing | None:
+        """What was already told of the same coming of a hand, before it was known what it did
+        there or with what. It is one thing, so it is told on under the same id."""
+        if kind not in JUDGED:
+            return None
+        for key, other in list(body.latches.items()):
+            if other is latch or other.doing is None or key[0] not in JUDGED or key[1] is not None:
+                continue
+            del body.latches[key]
+            latch.since = min(latch.since, other.since)
+            latch.visit = latch.visit or other.visit
+            return other.doing
+        return None
 
     def _carry(self, body: Body, hold: Hold) -> None:
         seen_lately = self._clock - hold.good <= 1.5
@@ -1051,6 +1438,8 @@ class Interactions:
             # Both of their hands are seen elsewhere, or somebody else's is there, or it is as
             # much at somebody else's mouth
             there = not (len(own) == 2 and not any(own)) and not others and not nearer
+        pictures = self._pictured(body, item)
+        there = there and pictures is not False
         the = f"The {item.category}"
 
         def signs(latch):
@@ -1060,7 +1449,10 @@ class Interactions:
                 Sign("The hand that holds it is seen", False),
             )
 
-        self._during(body, DRINKING, item, there, SIP_UNSEEN_HAND, LOWERED, None, signs, faint=True)
+        self._during(
+            body, DRINKING, item, there, SIP_UNSEEN_HAND, LOWERED, None, signs, faint=True,
+            pictures=pictures,
+        )  # fmt: skip
 
     def _drink(self, body: Body, hold: Hold) -> None:
         item, side = hold.item, hold.arm.side
@@ -1096,8 +1488,129 @@ class Interactions:
         # Raised a little below the mouth and held there is not drinking, so neither is a top that
         # only passes it: it has to stay. If nobody saw it come up it has to stay for longer.
         dwell = SIP if raised and not unseen else SIP_UNSEEN_RISE
-        faint = hold.faint or unseen
-        self._during(body, DRINKING, item, there, dwell, LOWERED, hold.hand, signs, faint)
+        faint, pictures = hold.faint or unseen, self._pictured(body, item)
+        if body.watched is not None and not pictures and quality(hold.signs, hold.faint) == WEAK:
+            faint = True  # it may only stand behind that hand, and the pictures show no drink
+        if faint and pictures is False:  # too little to stand up to that
+            there = False
+        self._during(
+            body, DRINKING, item, there, dwell, LOWERED, hold.hand, signs, faint,
+            pictures=pictures,
+        )  # fmt: skip
+
+    def _pictured(self, body: Body, item: Item) -> bool | None:
+        """What the pictures say to somebody drinking from something. Eating looks too much like
+        it to count against it. Once they agree, that stands for as long as it goes on."""
+        if not self.paths.video:
+            return None
+        latch = body.latches.get((DRINKING, item))
+        if latch is not None and latch.pictures or body.case.says(DRINKING, self._clock):
+            return True
+        return False if body.case.denies(DRINKING, self._clock) else None
+
+    def _judge(self, body: Body) -> None:
+        """Tell what movement and pictures come to, with whatever was seen in the hand. Each time
+        a hand comes up is told once, as one thing, if broadly at first."""
+        clock, case = self._clock, body.case
+        going = next(
+            (
+                key
+                for key, latch in body.latches.items()
+                if key[0] in (*JUDGED, PHONE_AT_EAR) and latch.doing is not None
+            ),
+            None,
+        )
+        latch = body.latches.get(going)
+        if latch is not None and (latch.last == clock or going[0] == PHONE_AT_EAR):
+            now = case.at_mouth(clock)  # the rules over things tell what it does there
+            if now is not None:
+                latch.visit, now.told = now, True
+            return
+        judged = case.judge(clock)
+        found = self._weigh(judged) if judged is not None else None
+        visit = judged.visit if judged is not None else None
+        if found is not None and latch is not None:
+            (kind, thing), item = going, found[1]
+            again = visit is not None and latch.visit not in (None, visit)
+            if again and found[0] != kind:
+                self._finish(body.latches.pop(going), latch.last, body, thing)
+                latch = None
+            elif not again and visit is not None and visit.over(clock):
+                found = None
+            elif found[0] == kind or found[0] == HAND_AT_MOUTH and kind in (DRINKING, EATING):
+                if found[0] != kind or thing is not None and item is None:
+                    was = latch.doing  # less is seen of it now, but enough to say it goes on
+                    found = (kind, thing, was.quality, was.source, lambda latch: was.signs)
+                else:
+                    found = (kind, thing or item, *found[2:])
+            elif kind != HAND_AT_MOUTH:
+                found = None  # first one thing, then another: the first stands while it lasts
+        if latch is None and visit is not None and visit.told:
+            return
+        if found is not None:
+            kind, item, level, source, signs = found
+            latch = self._during(
+                body, kind, item, True, 0.0, LINGER, case.hands_there(clock), signs,
+                since=judged.since, at=judged.at, level=level, source=source,
+            )  # fmt: skip
+            latch.visit = visit or latch.visit
+            if visit is not None:
+                visit.told = True
+        elif latch is not None:
+            left = latch.visit is not None and latch.visit.over(clock)
+            linger = BETWEEN.get(going[0], LOWERED) if left else LINGER
+            self._during(body, *going, False, 0.0, linger)
+
+    def _weigh(self, judged: Judgement) -> tuple | None:
+        """What a judgement comes to with what was seen in the hand: the activity, the thing it is
+        done with, how well that is supported, from where, and the signs of it."""
+        kind = HAND_AT_MOUTH if judged.kind == TO_MOUTH else judged.kind
+        visit = judged.visit
+        thing = visit.thing if visit is not None else None
+        category = thing.category if thing is not None else None
+        things = None
+        if kind == COMBING:
+            if category not in (None, "phone", "remote"):  # a brush is often taken for these
+                return None
+        elif category in CONTAINERS:
+            broadly = kind == HAND_AT_MOUTH
+            if visit.raised and (kind == EATING or broadly and visit.likeliest != DRINKING):
+                kind = HAND_AT_MOUTH  # one says it is drunk, the other eaten or smoked
+            elif visit.raised:
+                kind, things = DRINKING, True
+        elif category is not None:
+            if kind == HAND_AT_MOUTH:
+                return None
+            things = False
+        moves = backed(visit, kind) if self.paths.movement and visit is not None else None
+        level = support(things, moves, True)
+        if level is None:
+            return None
+        seen = ((THINGS, things), (MOVEMENT, moves), (PICTURES, True))
+        source = "+".join(name for name, agrees in seen if agrees)
+
+        def signs(latch):
+            made = [Sign(f"In the pictures it looks like {JUDGED[kind]}", True)]
+            place = "near the head" if kind == COMBING else "at the mouth"  # hair may be long
+            if visit is None:
+                made.append(Sign(f"A hand is {place}", None))
+            else:
+                lasted = f"{latch.last - latch.since:.1f} s so far"
+                made.append(Sign(f"The {visit.side} hand is {place}: {lasted}", True))
+                made.append(Sign("The elbow is bent", visit.bent))
+                if self.paths.movement:
+                    what = "combing hair" if kind == COMBING else "eating or drinking"
+                    made.append(Sign(f"The arm moves as when {what}", moves is True))
+            if category is not None:
+                what = f"a {category}" + (", which speaks against it" if things is False else "")
+                made.append(Sign(f"What is in the hand looks like {what}", things is not False))
+                if things is None and category in CONTAINERS:
+                    made.append(Sign(f"The {category} is at the mouth", visit.raised))
+            elif self.paths.objects and visit is not None:
+                made.append(Sign("What is in the hand is seen", None))
+            return tuple(made)
+
+        return kind, thing if things else None, level, source, signs
 
     def _use(self, body: Body, holds: list[Hold]) -> None:
         """Phones, books and laptops: with a hand on them for a while, and the head towards them.
@@ -1150,7 +1663,8 @@ class Interactions:
             self._during(
                 body, PHONE_AT_EAR, item, ear if placed else None, 0.8, 1.0, hand, ear_signs
             )
-            at_ear = (PHONE_AT_EAR, item) in body.latches
+            # At the ear, or while the pictures show a brush, which is often taken for one
+            at_ear = (PHONE_AT_EAR, item) in body.latches or (COMBING, None) in body.latches
             using = None if not placed or (on and facing is None) else on and facing
             self._during(body, WITH_PHONE, item, False if at_ear else using, 1.5, 1.5, hand, signs)
 
@@ -1178,12 +1692,14 @@ class Interactions:
     def _gestures(self, body: Body, holds: list[Hold]) -> None:
         """Movements of an empty hand, by where it is and how it swings."""
         clock, scale = self._clock, body.scale
+        source = MOVEMENT if self.paths.movement else THINGS
         held = {hold.arm.side for hold in holds} | {s for h in holds if h.both for s in SIDES}
-        busy = any(k[0] in (DRINKING, PHONE_AT_EAR) for k in body.latches)
+        busy = any(k[0] in (DRINKING, PHONE_AT_EAR, COMBING) for k in body.latches)
         mouth, nose = body.middle(MOUTH, clock), body.point(NOSE, clock)
+        ears = [p for i in EARS if (p := body.point(i, clock)) is not None]
         shoulders = body.middle(tuple(SHOULDER.values()), clock)
-        waving = at_face = at_head = to_mouth = None
-        swings = 0
+        waving = at_face = at_head = to_mouth = at_ear = None
+        turns, bare = 0, True
         for side, arm in body.arms.items():
             hand = body.palm(side, clock)
             if side in held or hand is None or nose is None:
@@ -1199,12 +1715,16 @@ class Interactions:
             to_nose = np.hypot(*(hand - nose)) / scale
             face = to_nose <= 0.55
             at_face = side if face and empty else at_face
+            to_it = np.inf
             if mouth is not None:
                 to_it = np.hypot(*(hand - mouth)) / scale
                 if empty and to_it <= 0.45:
                     to_mouth = side
                 elif to_it >= NEAR:
                     arm.lowered = clock
+            to_ear = min((np.hypot(*(hand - ear)) / scale for ear in ears), default=np.inf)
+            if to_ear <= AT_EAR and to_ear < to_it:
+                at_ear, bare = side, empty
             lately = [p for p in arm.trail if clock - p[0] <= 3.0]
             if len(lately) < 5:
                 continue
@@ -1212,30 +1732,32 @@ class Interactions:
             elbow = body.point(ELBOW[side], clock)
             recent = path[-_since(lately, clock - 2.0) :]
             wide, high = np.ptp(recent, axis=0)
-            across = _swings(recent[:, 0], WAVE * scale)
+            across = swings(recent[:, 0], WAVE * scale)
             if (
                 shoulders is not None and elbow is not None and not face
                 and (recent[:, 1] < shoulders[1]).mean() >= 0.8 and hand[1] < elbow[1]
                 and wide > high and 3 <= across <= 12
                 and not any(g and g[-1][1] <= TOUCH for g in arm.gaps.values())
             ):  # fmt: skip
-                waving, swings = side, across
+                waving, turns = side, across
             head = to_nose <= 1.0 and hand[1] < nose[1] + 0.2 * scale
             axis = np.ptp(path, axis=0).argmax()
             near = np.hypot(*(path - nose).T) <= 1.1 * scale
-            if head and near.mean() >= 0.9 and _swings(path[:, axis], 0.12 * scale) >= 4:
-                at_head, swings = side, _swings(path[:, axis], 0.12 * scale)
+            if head and near.mean() >= 0.9 and swings(path[:, axis], 0.12 * scale) >= 4:
+                at_head, turns = side, swings(path[:, axis], 0.12 * scale)
 
         def told(*texts):
             return lambda latch: tuple(Sign(text, True) for text in texts)
 
         self._during(
             body, WAVING, None, waving is not None, 0.0, 1.0, waving,
-            told(f"The {waving} hand is raised", f"It went from side to side {swings} times"),
+            told(f"The {waving} hand is raised", f"It went from side to side {turns} times"),
+            source=source,
         )  # fmt: skip
         self._during(
             body, AT_HEAD, None, at_head is not None and not busy, 0.0, 1.5, at_head,
-            told(f"The {at_head} hand is at the head", f"It went to and fro {swings} times"),
+            told(f"The {at_head} hand is at the head", f"It went to and fro {turns} times"),
+            source=source,
         )  # fmt: skip
         # An empty hand brought to the mouth again and again, as when eating with the fingers
         if to_mouth is not None and not busy and at_head is None:
@@ -1248,10 +1770,55 @@ class Interactions:
         self._during(
             body, TO_MOUTH, None, len(brief) >= 3 and to_mouth is not None, 0.0, 6.0, to_mouth,
             told(f"An empty hand came to the mouth {len(brief)} times", "It left again each time"),
+            source=source,
         )  # fmt: skip
+        wait = 0.0
+        if self.paths.movement:
+            by_ear = self._during(
+                body, HAND_AT_EAR, None, at_ear is not None and not busy, EAR_SECONDS, 1.0, at_ear,
+                lambda latch: (
+                    Sign(f"The {at_ear} hand is at the ear: {clock - latch.since:.1f} s", True),
+                    *((Sign("Nothing is seen in it", True),) if bare else ()),
+                ),
+                source=source,
+            )  # fmt: skip
+            wait = WAIT_BY_EAR if by_ear is not None else 0.0
+        if body.watched is not None:
+            wait = max(wait, WAIT_FOR_PICTURES)
+        if self.paths.bodies and any(  # what the hand is there for is told already
+            key[0] in (*JUDGED, HAND_AT_EAR) and latch.doing is not None
+            for key, latch in body.latches.items()
+        ):
+            body.latches.pop((HAND_AT_FACE, None), None)
+            at_face = None
         self._during(
             body, HAND_AT_FACE, None, at_face is not None and not busy, 0.6, 0.6, at_face,
             told(f"The {at_face} hand is at the face", "Nothing is seen in it"),
+            wait=wait, source=source,
+        )  # fmt: skip
+
+    def _as_taught(self, body: Body) -> None:
+        """An activity taught at home, once most of the latest answers agree on it."""
+        if self.taught is None:
+            return
+        lately = self._clock - (VOTES + 1) * MOVES_EVERY
+        said = [(t, name) for t, name in body.votes if t >= lately]
+        nothing = self.taught.background | {UNSURE}
+        counted = Counter(name for _, name in said if name not in nothing)
+        name, count = counted.most_common(1)[0] if counted else (None, 0)
+        latch = body.latches.get((CUSTOM, None))
+        if latch is not None and latch.doing is not None:
+            going = latch.doing.category
+            if name != going and count >= ENOUGH:
+                self._finish(body.latches.pop((CUSTOM, None)), latch.last, body)
+            else:
+                name, count = going, ENOUGH if counted[going] >= STILL else 0
+        since = min((t for t, told in said if told == name), default=self._clock)
+        agreed = f"{counted[name]} of the last {len(said)} looks at how they move say so"
+        self._during(
+            body, CUSTOM, None, count >= ENOUGH, 0.0, 1.0, None,
+            lambda latch: (Sign(agreed, True),),
+            since=since, level=FAIR, source=MOVEMENT, category=name,
         )  # fmt: skip
 
     # Things by themselves
@@ -1293,17 +1860,17 @@ class Interactions:
     # Telling
 
     def _begin(
-        self, body: Body, kind: str, item: Item | None, hand, since, signs, faint=False, latch=None
-    ) -> Doing:
-        doing = Doing(
-            kind, body.track_id, body.segment_id, since, self._clock,
-            item.id if item else None, item.category if item else None, hand, signs, faint,
-        )  # fmt: skip
+        self, body: Body, kind: str, item: Item | None, hand, since, signs, faint=False, latch=None,
+        level=None, source=THINGS, category=None,
+    ) -> Doing:  # fmt: skip
         if latch is None:
-            body.latches[(kind, item)] = Latch(since, self._clock, doing)
-        else:
-            latch.doing = doing
-        return doing
+            latch = body.latches[(kind, item)] = Latch(since, self._clock)
+        latch.doing = Doing(
+            kind, body.track_id, body.segment_id, since, latch.last,
+            item.id if item else None, item.category if item else category, hand, signs, faint,
+            level=level, source=source,
+        )  # fmt: skip
+        return latch.doing
 
     def _finish(
         self,
@@ -1321,12 +1888,17 @@ class Interactions:
         doing.until = max(doing.since, min(at, latch.last))
         if doing.until > doing.since:
             self._ended.append(doing)  # else it was thought to go on, and wasn't seen again
+            if body is not None and doing.quality != WEAK and doing.kind not in PLAIN:
+                body.done = doing
         if doing.kind == DRINKING and body is not None:
             seconds = doing.until - doing.since
+            what = doing.category or "hand"
+            if item is None:
+                lowered = latch.visit is not None and latch.visit.left is not None
             signs = (
                 *(s for s in doing.signs if "so far" not in s.text),
-                Sign(f"The {doing.category} was at the mouth for {seconds:.1f} s", True),
-                Sign(f"The {doing.category} was lowered again", True if lowered else None),
+                Sign(f"The {what} was at the mouth for {seconds:.1f} s", True),
+                Sign(f"The {what} was lowered again", True if lowered else None),
             )
             self._note(
                 "drinking_finished", doing.until, doing.since, body, item, doing.hand, signs,
@@ -1344,12 +1916,13 @@ class Interactions:
                 began,
                 body.track_id if body else None,
                 item.id if item else None,
-                item.category if item else None,
+                item.category if item else doing.category if doing else None,
                 hand,
                 tuple(signs),
                 faint,
                 doing.id if doing else None,
                 seconds,
+                doing.level if doing else None,
             )
         )
 
@@ -1380,6 +1953,55 @@ class Interactions:
                     )  # fmt: skip
         return sorted(now, key=lambda doing: FOREMOST.index(doing.kind))
 
+    def last_done(self, track_id: int) -> Doing | None:
+        """The last thing someone did that wasn't uncertain, once it is over."""
+        body = self._bodies.get(track_id)
+        return body.done if body is not None else None
+
+    def diagnosis(self, track_id: int) -> dict:
+        """What each path makes of someone by itself just now, and what it can't see."""
+        body = self._bodies.get(track_id)
+        if body is None:
+            return {}
+        clock, case = self._clock, body.case
+        rules = next((d for d in self.doings(track_id) if THINGS in d.source.split("+")), None)
+        answer = case.latest(clock)
+        shares = {k: v for k, v in case.shares.items() if k != movement_model.OTHER}
+        scores = {k: v for k, v in answer.scores.items() if k != OTHER} if answer else {}
+        moves = max(shares, key=shares.get, default=None)
+        looks = max(scores, key=scores.get, default=None)
+        missing = []
+        if body.middle(MOUTH, clock) is None:
+            missing.append("The mouth can't be seen")
+        unseen = [side for side in SIDES if body.palm(side, clock) is None]
+        if unseen:
+            missing.append(
+                "Neither hand can be seen" if len(unseen) == 2
+                else f"The {unseen[0]} hand can't be seen"
+            )  # fmt: skip
+        if self.paths.objects and all(self._in_hand(body, side) is None for side in SIDES):
+            missing.append("Nothing is seen in a hand")
+        if self.paths.video and body.watched is None:
+            missing.append("The video model isn't watching: no hand is up")
+        return {
+            "rules": rules and {
+                "kind": rules.kind, "category": rules.category,
+                "quality": quality(rules.signs, rules.faint),
+            },
+            "movement": moves and {
+                "kind": moves, "share": round(shares[moves], 2),
+                "hand": case.movement.hand, "seen": round(case.movement.seen, 2),
+            },
+            "video": looks and {
+                "kind": looks, "share": round(scores[looks], 2),
+                "sure": looks in SURE and bool(case.says(looks, clock)),
+                "top": [[label, chance] for label, chance in answer.top],
+                "age": round(clock - answer.at, 1), "seconds": round(answer.at - answer.began, 1),
+            },
+            "watching": body.watched is not None,
+            "missing": missing,
+        }  # fmt: skip
+
     def fingers(self, track_id: int) -> dict[str, Hand]:
         """The hands read lately, where they were then."""
         body = self._bodies.get(track_id)
@@ -1394,6 +2016,8 @@ class Interactions:
     def relationships(self) -> list[dict]:
         """Each person and thing with something between them now; no entry means nothing."""
         found = []
+        if not self.paths.objects:
+            return found
         for body in self._bodies.values():
             if self._clock - body.seen_at > 1.0 or not body.scale:
                 continue
@@ -1488,19 +2112,6 @@ def _perhaps_a_fist(arm: Arm, item: Item) -> bool:
     return item.category == "remote" and item not in arm.away
 
 
-def _scale(points: np.ndarray, height: float) -> float:
-    """The size of a body in pixels, about the width of its shoulders whichever way it faces."""
-    sizes = [0.12 * height]
-    shoulders = points[list(SHOULDER.values())]
-    if (shoulders[:, 2] >= VISIBLE).all():
-        sizes.append(float(np.hypot(*(shoulders[0, :2] - shoulders[1, :2]))))
-        hips = points[list(HIPS)]
-        if (hips[:, 2] >= VISIBLE).all():
-            torso = shoulders[:, :2].mean(axis=0) - hips[:, :2].mean(axis=0)
-            sizes.append(0.65 * float(np.hypot(*torso)))
-    return max(sizes)
-
-
 def _trim(kept: deque, since: float) -> None:
     while kept and kept[0][0] < since:
         kept.popleft()
@@ -1538,20 +2149,6 @@ def _rise(trail: deque, within: float = 4.0) -> float:
 
 def _since(entries: list, at: float) -> int:
     return max(1, sum(entry[0] >= at for entry in entries))
-
-
-def _swings(values: np.ndarray, least: float) -> int:
-    """How many times something turned back after moving at least `least` one way."""
-    turns, direction, extreme = 0, 0, values[0]
-    for value in values[1:]:
-        if direction >= 0 and value > extreme or direction <= 0 and value < extreme:
-            if direction == 0 and abs(value - values[0]) < least:
-                continue
-            direction = direction or (1 if value > values[0] else -1)
-            extreme = value
-        elif direction and abs(value - extreme) >= least:
-            turns, direction, extreme = turns + 1, -direction, value
-    return turns
 
 
 def _widths(gap: float) -> str:

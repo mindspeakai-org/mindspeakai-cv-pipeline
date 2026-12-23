@@ -68,6 +68,13 @@ MODELS = {
         "936f90b6a476c6da4dfe053fc521af55285976ba/onnx/model.onnx",
         "583a236ac21c95a7fd94f284fc21485e42355bfef82c27011ba78fbc09ee87e2",
     ),
+    # MoViNet-A0-Stream (Apache 2.0), trained on Kinetics-600 by Google and converted to ONNX from
+    # its weights by others, at a pinned commit. See video_actions.py.
+    "movinet_a0": (
+        f"{_HF}/mlboydaisuke/MoViNet-A0-Stream-OpenVINO/resolve/"
+        "450fb52a2a5c2684f2283718c5fa5a5c209f6e79/movinet_a0_stream.onnx",
+        "65afaf7f1f9f1ea3f200162e9b3c6b907ae27bfb246d3b6f789469ea98346928",
+    ),
 }
 
 

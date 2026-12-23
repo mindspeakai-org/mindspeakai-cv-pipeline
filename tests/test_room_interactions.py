@@ -9,6 +9,7 @@ from test_interactions import LAP, TABLE, drink, grip, hold_without_drinking
 
 from cvpipeline import room as rooms
 from cvpipeline.faces import Face
+from cvpipeline.interactions import Interactions
 from cvpipeline.room import Action, Event, Room, Segment
 from cvpipeline.scene import Detection, Observation
 
@@ -28,7 +29,8 @@ class Play:
         self.people = []
         self.gallery = {person: face[None] for person, face in FACES.items()}
         faces = self if named else None
-        self.room = Room("session", self, faces, lambda: self.gallery, interactions=interactions)
+        engine = Interactions() if interactions else None
+        self.room = Room("session", self, faces, lambda: self.gallery, interactions=engine)
         self.records, self.views, self.now = [], {}, 0.0
 
     # Stands in for the pose and the face readers: both see whom the script puts there

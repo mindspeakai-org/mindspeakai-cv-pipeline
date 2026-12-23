@@ -191,6 +191,11 @@ class Items:
     def confirmed(self) -> list[Item]:
         return [item for item in self.items if item.number]
 
+    def follows(self, thing: Detection) -> bool:
+        """Whether a box is on something that is being followed already, and is nothing new."""
+        category = TRACKED.get(thing.label)
+        return any(_on(category, thing.bbox, item) for item in self.confirmed())
+
     def place(self, point) -> np.ndarray:
         """Where a point of the latest frame would be had the camera never moved."""
         return np.asarray(point, float) - self._camera
@@ -373,11 +378,7 @@ class Items:
         if sighting.score < _start(category):
             return
         for item in self.items:  # a second box on something already followed is not a second thing
-            if (
-                alike_kinds(category, item.category)
-                and item.observed
-                and _within(sighting.box, item.box) >= 0.6
-            ):
+            if item.observed and _on(category, sighting.box, item):
                 return
         item = Item(category, sighting.box, self._clock, self._clock, sighting.score)
         item.clarity = sighting.score
@@ -470,6 +471,11 @@ class Items:
 
 def alike_kinds(one: str, other: str) -> bool:
     return one == other or any(one in kinds and other in kinds for kinds in LOOKALIKES)
+
+
+def _on(category: str, box, item: Item) -> bool:
+    """Whether a box of one kind is on a thing, and not on a second one beside it."""
+    return alike_kinds(category, item.category) and _within(box, item.box) >= 0.6
 
 
 def _start(category: str) -> float:

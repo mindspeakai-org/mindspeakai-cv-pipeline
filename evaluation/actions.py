@@ -3,9 +3,10 @@
     uv run python evaluation/actions.py VIDEO...            # what happened, and why
     uv run python evaluation/actions.py VIDEO --speed       # with it off and on, in turn
 
-Looks at each video as the Monitor page does, with the same models, and prints the events and
-actions the history would keep. Compare them with the video by eye: nothing here says whether
-they are right. `--speed` keeps the video's own time, so a slower computer sees fewer frames, as
+Looks at each video as the Monitor page does with only "Things and hands" switched on, which is
+Phase 9C, and prints the events and actions the history would keep. `actions_compare.py` has the
+other ways of recognising. Compare them with the video by eye: nothing here says whether they are
+right. `--speed` keeps the video's own time, so a slower computer sees fewer frames, as
 with a camera; run it with nothing else running, or note the load it prints.
 """
 
@@ -17,6 +18,7 @@ import cv2
 import numpy as np
 
 from cvpipeline.hands import HandReader
+from cvpipeline.interactions import Interactions
 from cvpipeline.pose import PoseEstimator
 from cvpipeline.room import Action, Event, Room
 from cvpipeline.scene import Scene, SceneDetector
@@ -53,7 +55,7 @@ def tell(record) -> None:
 def play(video: str, detector, pose, hands) -> None:
     print(f"\n{video}")
     scene = Scene(detector, "evaluation", source="video")
-    room = Room("evaluation", pose, None, hands=hands, interactions=True)
+    room = Room("evaluation", pose, interactions=Interactions(hands))
     actions: dict[str, Action] = {}
     updates = (room.observe(scene.observe(image, ms), image) for ms, image in frames(video, 12))
     for update in (*updates, room.close()):
@@ -73,7 +75,7 @@ def speed(video: str, seconds: float, rounds: int, detector, pose, hands) -> Non
     for turn, on in enumerate([True] + [False, True] * rounds):
         length = encoded[-1][0] if turn else min(3000, encoded[-1][0])  # first, models load
         scene = Scene(detector, "speed", source="video")
-        room = Room("speed", pose, None, hands=hands if on else None, interactions=on)
+        room = Room("speed", pose, interactions=Interactions(hands) if on else None)
         took, inside, latest, began = [], [], None, time.monotonic()
         while (now := (time.monotonic() - began) * 1000) < length:
             ms, jpeg = max((e for e in encoded if e[0] <= now), key=lambda e: e[0])
