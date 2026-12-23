@@ -45,7 +45,6 @@ import numpy as np
 
 from . import appearance
 from .faces import MATCH, FaceReader, average, match, similarity
-from .hands import HandReader
 from .interactions import Doing, Interactions, Note, Seen
 from .pose import Pose, PoseEstimator
 from .posture import (
@@ -237,7 +236,8 @@ class Action:
     hand: str | None = None  # "left", "right" or "both"
     quality: str = ""  # how complete the signs of it were
     signs: list = field(default_factory=list)  # [what, seen]: True, False or None, not checkable
-    source: str = "rules"  # what recognised it
+    # The paths that told of it, joined by "+": "rules" over things, "movement", "video"
+    source: str = "rules"
 
 
 Record = Segment | Interval | RoomInterval | Event | Action
@@ -341,15 +341,14 @@ class Room:
         gallery=dict,
         doorway: Doorway | None = None,
         model: PostureModel | None = None,
-        hands: HandReader | None = None,
-        interactions: bool = False,
+        interactions: Interactions | None = None,
     ):
         """`gallery()` gives everyone's enrolled faces, and is asked again before each look.
         `model` reads the poses the rules can't; without it, the one in POSTURE_MODEL does.
 
         Without `pose` there are no postures but walking; without `faces` nobody is recognised.
-        With `interactions`, things are followed as well, and what people do with them; `hands`
-        then reads fingers where they matter.
+        With `interactions`, things are followed as well, and what people do with them and
+        without.
         """
         self.session_id = session_id
         self.doorway = doorway
@@ -389,7 +388,7 @@ class Room:
         self._recognition = "off" if faces is None else "on"
         self._was: dict[int, int] = {}  # person: when an ended segment of theirs ended, latest
         self._parted: list[Parted] = []
-        self._interactions = Interactions(hands) if interactions else None
+        self._interactions = interactions
         self._out = Update()
 
     def scheduler_hints(self) -> dict:
@@ -411,9 +410,14 @@ class Room:
     # What the caller tells it
 
     def observe(
-        self, observation: Observation, image: np.ndarray, skeleton: bool = False
+        self,
+        observation: Observation,
+        image: np.ndarray,
+        skeleton: bool = False,
+        paths: bool = False,
     ) -> Update:
-        """Take in one analysed frame. Frames must come in time order."""
+        """Take in one analysed frame. Frames must come in time order. With `skeleton` the view
+        has everyone's body points, and with `paths` what each way of recognising made of them."""
         self._out = Update()
         now = observation.timestamp_ms
         if self._last_ms is not None:
@@ -469,11 +473,13 @@ class Room:
             start = time.perf_counter()
             self._interact(observation, image)
             timings["hands"] = self._interactions.hands_read
+            timings["closer_looks"] = self._interactions.looks
             timings["interaction_ms"] = _since(start)
+            timings |= self._interactions.costs  # of that, and the video model's own beside it
 
         self._occupancy(now)
         self._checkpoint(now)
-        self._out.view = self._view(observation, skeleton, timings)
+        self._out.view = self._view(observation, skeleton, paths, timings)
         return self._out
 
     def camera(self, status: str) -> Update:
@@ -1144,6 +1150,7 @@ class Room:
                     hand=doing.hand,
                     quality=doing.quality,
                     signs=_signs(doing.signs),
+                    source=doing.source,
                 )
             )
 
@@ -1158,15 +1165,27 @@ class Room:
             "seconds": round(max(0.0, self._clock - doing.since), 1),
             "quality": doing.quality,
             "signs": _signs(doing.signs),
+            "source": doing.source,
         }
 
-    def _doings_of(self, person: Person) -> dict:
-        """What someone is doing, the most telling first, and their fingers, if just read."""
+    def _doings_of(self, person: Person, paths: bool) -> dict:
+        """What someone is doing, the most telling first, what they did last, and their fingers,
+        if just read. With `paths`, what each way of recognising made of them too."""
         if self._interactions is None:
             return {}
         track_id = person.track.track_id
+        done = self._interactions.last_done(track_id)
         return {
             "actions": [self._doing_view(d) for d in self._interactions.doings(track_id)],
+            "last_action": done
+            and {
+                "kind": done.kind,
+                "category": done.category,
+                "quality": done.quality,
+                "ended_at": self._real(done.until),
+                "seconds": round(done.until - done.since, 1),
+            },
+            **({"paths": self._interactions.diagnosis(track_id)} if paths else {}),
             "hands": {
                 side: {
                     "points": [[round(x, 1), round(y, 1)] for x, y in hand.points.tolist()],
@@ -1578,7 +1597,7 @@ class Room:
             "likely": likely,
         }
 
-    def _view(self, observation: Observation, skeleton: bool, timings: dict) -> dict:
+    def _view(self, observation: Observation, skeleton: bool, paths: bool, timings: dict) -> dict:
         now = self._last_ms
         room = self._room
         tracks = []
@@ -1616,7 +1635,7 @@ class Room:
                         skeleton,
                         self._clock - person.pose_at,
                     ),
-                    **self._doings_of(person),
+                    **self._doings_of(person, paths),
                 }
             )
         return {

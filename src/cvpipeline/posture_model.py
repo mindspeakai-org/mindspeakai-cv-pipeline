@@ -226,6 +226,32 @@ class Tree:
             node = self.left[node] if go_left else self.right[node]
         return self.shares[node]
 
+    @classmethod
+    def grown(cls, tree) -> "Tree":
+        """One of scikit-learn's own, as its forests keep them (`tree_`)."""
+        values = tree.value[:, 0, :]
+        shares = values / np.maximum(values.sum(axis=1, keepdims=True), 1e-12)
+        return cls(tree.children_left, tree.children_right, tree.feature, tree.threshold, shares)
+
+    def to_dict(self) -> dict:
+        return {
+            "left": self.left.tolist(),
+            "right": self.right.tolist(),
+            "feature": self.feature.tolist(),
+            "threshold": self.threshold.tolist(),  # exact: a split sits between samples
+            "shares": [[round(v, 4) for v in row] for row in self.shares.tolist()],
+        }
+
+    @classmethod
+    def from_dict(cls, found: dict) -> "Tree":
+        return cls(
+            np.asarray(found["left"], int),
+            np.asarray(found["right"], int),
+            np.asarray(found["feature"], int),
+            np.asarray(found["threshold"], float),
+            np.asarray(found["shares"], float),
+        )
+
 
 @dataclass(frozen=True)
 class PostureModel:
@@ -262,16 +288,7 @@ class PostureModel:
             "features": feature_names,
             "classes": list(self.classes),
             "unsure": self.unsure,
-            "trees": [
-                {
-                    "left": tree.left.tolist(),
-                    "right": tree.right.tolist(),
-                    "feature": tree.feature.tolist(),
-                    "threshold": tree.threshold.tolist(),  # exact: a split sits between samples
-                    "shares": [[round(v, 4) for v in row] for row in tree.shares.tolist()],
-                }
-                for tree in self.trees
-            ],
+            "trees": [tree.to_dict() for tree in self.trees],
         }
 
     @classmethod
@@ -283,19 +300,9 @@ class PostureModel:
             feature_version = 2
         else:
             raise ValueError("The model was trained on other features")
-        trees = tuple(
-            Tree(
-                np.asarray(t["left"], int),
-                np.asarray(t["right"], int),
-                np.asarray(t["feature"], int),
-                np.asarray(t["threshold"], float),
-                np.asarray(t["shares"], float),
-            )
-            for t in found["trees"]
-        )
         return cls(
             tuple(found["classes"]),
-            trees,
+            tuple(Tree.from_dict(tree) for tree in found["trees"]),
             float(found["unsure"]),
             feature_version=int(found.get("feature_version", feature_version)),
             temperature=float(found.get("temperature", 1.0)),

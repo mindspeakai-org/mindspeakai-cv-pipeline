@@ -44,7 +44,7 @@ Use any short video of one person, with their head, shoulders and hands in view.
 
 The first run downloads the pretrained models (about 55 MB) to `~/.cache/cvpipeline/models`
 (change with `CVPIPELINE_MODELS`), and the first look around a room downloads the object detector
-(20 MB). Each download is checked against its SHA-256. After that nothing leaves the machine.
+(20 MB) and the video model (15 MB). Each download is checked against its SHA-256. After that nothing leaves the machine.
 
 Training needs recordings sorted by person and activity, which is what the dashboard is for. To do
 that, run the whole project from the main repository.
@@ -244,23 +244,55 @@ person's box, and `posture.py` turns body points into postures. The main reposit
 explains them and how well they work; `evaluation/human.py` and `evaluation/human_speed.py` repeat
 the measurements.
 
-## What people do with things
+## What people do
 
-With `Room(..., hands=HandReader(), interactions=True)` the room also follows things (bottles, cups,
-phones, books, furniture and so on) and says who reaches for, picks up, holds, carries, drinks from
-and puts down which, and why it thinks so. It is off unless asked for, so other measurements are
+Given `Interactions`, the room also follows things (bottles, cups, phones, books, furniture and so on)
+and says who reaches for, picks up, holds, carries, drinks from and puts down which, and why it thinks
+so. With the other ways switched on, it also goes by how someone moves and what the pictures of them look
+like, for when the thing in their hand isn't found. It is off unless given, so other measurements are
 unchanged.
+
+```python
+from cvpipeline.closer import CloserLook
+from cvpipeline.fusion import Paths
+from cvpipeline.hands import HandReader
+from cvpipeline.interactions import Interactions
+from cvpipeline.video_actions import VideoReader
+
+things = Interactions(HandReader())  # rules over things and hands alone
+everything = Interactions(HandReader(), Paths(), CloserLook(detector), VideoReader())
+room = Room("session-1", PoseEstimator(), interactions=everything)
+```
 
 | File | What it does |
 |---|---|
 | `objects.py` | Follows things from frame to frame, and tells what was seen from what was not |
 | `hands.py` | Reads the fingers of one hand, only when it is near something, and only if the hand is that person's |
+| `closer.py` | A second look by the detector, at full resolution, round a hand in which nothing was found |
+| `movement.py`, `movement_model.py` | Describes how someone moved over the last 0.5 to 8 seconds, and what that looks like |
+| `video_actions.py` | Shows a pretrained video model (MoViNet-A0-Stream, Apache-2.0) one person at a time, in a thread of its own |
+| `fusion.py` | What the evidence comes to: strongly supported, possible, uncertain, or nothing |
 | `interactions.py` | What is between people and things over the last seconds, and what they are doing |
+| `custom.py` | Activities taught at home: examples from recorded clips, training, checks, versions |
 
-They work on boxes, body points and times alone, with rules that can be read. The main repository's
+The main repository's
 [ACTION_RECOGNITION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/ACTION_RECOGNITION.md)
-explains them. `evaluation/actions.py VIDEO` prints what is recognised in a video, and with `--speed`
-what it costs.
+explains the rules over things, and its
+[MULTIMODAL_ACTION_RECOGNITION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/MULTIMODAL_ACTION_RECOGNITION.md)
+the rest and how it is put together.
+
+| Script in `evaluation/` | What it does |
+|---|---|
+| `actions.py VIDEO [--speed]` | Prints what the rules over things recognise in a video, or what they cost |
+| `actions_compare.py videos VIDEO...` | The same for each way of recognising, side by side |
+| `actions_compare.py speed VIDEO...` | What each way costs, playing videos in their own time |
+| `actions_compare.py clips`, `table` | Each way on labelled film clips, with models that never saw the film |
+| `action_learning.py watch`, `learn` | Teaches the two small models in `src/cvpipeline/data/` again |
+
+`data/video_head.json` and `data/movement_model.json` were taught with clips of
+[HMDB51](https://serre-lab.clps.brown.edu/resource/hmdb-a-large-human-motion-database/) (CC BY 4.0; H. Kuehne,
+H. Jhuang, E. Garrote, T. Poggio and T. Serre, *HMDB: A Large Video Database for Human Motion Recognition*,
+ICCV 2011). They hold numbers learned from it, and no part of any clip.
 
 ## Running on a device
 

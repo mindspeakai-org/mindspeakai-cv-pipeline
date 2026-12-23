@@ -142,17 +142,9 @@ def export_forest(
     temperature: float = 1.0,
     version_id: str = "custom",
 ) -> PostureModel:
-    trees = []
-    for estimator in clf.estimators_:
-        tree = estimator.tree_
-        values = tree.value[:, 0, :]
-        shares = values / np.maximum(values.sum(axis=1, keepdims=True), 1e-12)
-        trees.append(
-            Tree(tree.children_left, tree.children_right, tree.feature, tree.threshold, shares)
-        )
     return PostureModel(
         tuple(str(c) for c in clf.classes_),
-        tuple(trees),
+        tuple(Tree.grown(estimator.tree_) for estimator in clf.estimators_),
         float(unsure),
         feature_version=feature_version,
         temperature=float(temperature),
@@ -420,44 +412,25 @@ def evaluate_promotion_gates(
 
 
 class ModelRegistry:
-    """Versioned local registry for posture models with activation, rollback and impact tracking."""
+    """Versioned local registry with activation, rollback and impact tracking: for posture models
+    here, and for activities taught at home in `custom`."""
+
+    baseline = BUILTIN_VERSION  # what is used while no version of one's own is
+    model_file = "model.json"
 
     def __init__(self, root: Path):
         self.root = root
         self.root.mkdir(parents=True, exist_ok=True)
         self.state_path = self.root / "registry.json"
 
-    def _load_state(self) -> dict:
-        if not self.state_path.exists():
-            return {
-                "active_version": BUILTIN_VERSION,
-                "history": [BUILTIN_VERSION],
-                "versions": {},
-            }
-        return json.loads(self.state_path.read_text())
+    def _write_model(self, model: PostureModel, path: Path) -> None:
+        path.write_text(json.dumps(model.to_dict()) + "\n")
 
-    def _save_state(self, state: dict) -> None:
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, indent=2) + "\n")
-        tmp.replace(self.state_path)
-
-    def active_version(self) -> str:
-        return self._load_state().get("active_version", BUILTIN_VERSION)
-
-    def active_model_path(self) -> Path:
-        active = self.active_version()
-        if active == BUILTIN_VERSION:
-            return BUILTIN_MODEL_PATH
-        candidate = self.root / active / "model.json"
-        return candidate if candidate.exists() else BUILTIN_MODEL_PATH
-
-    def list_versions(self) -> list[dict]:
-        state = self._load_state()
-        active = state.get("active_version", BUILTIN_VERSION)
-        items = [
+    def _baseline_entries(self) -> list[dict]:
+        """How the baseline is listed among the versions, if it is a model."""
+        return [
             {
                 "version_id": BUILTIN_VERSION,
-                "active": active == BUILTIN_VERSION,
                 "builtin": True,
                 "created_at": "2026-12-22T00:14:00+00:00",
                 "feature_version": 1,
@@ -469,6 +442,33 @@ class ModelRegistry:
                 "affected_by_deletion": False,
                 "note": "Shipped Phase 9A.1 baseline random forest (rules fallback).",
             }
+        ]
+
+    def _load_state(self) -> dict:
+        if not self.state_path.exists():
+            return {"active_version": self.baseline, "history": [self.baseline], "versions": {}}
+        return json.loads(self.state_path.read_text())
+
+    def _save_state(self, state: dict) -> None:
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state, indent=2) + "\n")
+        tmp.replace(self.state_path)
+
+    def active_version(self) -> str:
+        return self._load_state().get("active_version", self.baseline)
+
+    def model_path(self, version_id: str) -> Path:
+        return self.root / version_id / self.model_file
+
+    def active_model_path(self) -> Path:
+        path = self.model_path(self.active_version())
+        return path if path.exists() else BUILTIN_MODEL_PATH
+
+    def list_versions(self) -> list[dict]:
+        state = self._load_state()
+        active = state.get("active_version", self.baseline)
+        items = [
+            {**entry, "active": active == entry["version_id"]} for entry in self._baseline_entries()
         ]
         for vid, meta in sorted(
             state.get("versions", {}).items(),
@@ -491,7 +491,7 @@ class ModelRegistry:
         vid = model.version_id
         folder = self.root / vid
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "model.json").write_text(json.dumps(model.to_dict()) + "\n")
+        self._write_model(model, self.model_path(vid))
         (folder / "report.json").write_text(json.dumps(report, indent=2) + "\n")
 
         meta = {
@@ -515,7 +515,7 @@ class ModelRegistry:
         activated = False
         if auto_activate and gates.get("passed"):
             state["active_version"] = vid
-            state.setdefault("history", [BUILTIN_VERSION]).append(vid)
+            state.setdefault("history", [self.baseline]).append(vid)
             activated = True
         self._save_state(state)
         return {**meta, "active": activated, "builtin": False}
@@ -534,9 +534,9 @@ class ModelRegistry:
 
     def activate(self, version_id: str, force: bool = False) -> dict:
         state = self._load_state()
-        if version_id != BUILTIN_VERSION:
+        if version_id != self.baseline:
             meta = state.get("versions", {}).get(version_id)
-            if meta is None or not (self.root / version_id / "model.json").exists():
+            if meta is None or not self.model_path(version_id).exists():
                 raise FileNotFoundError(f"Unknown model version '{version_id}'")
             if not meta.get("gates", {}).get("passed") and not force:
                 raise ValueError(
@@ -547,7 +547,7 @@ class ModelRegistry:
                     "Model learned from deleted data. Retrain from remaining data first."
                 )
         state["active_version"] = version_id
-        history = state.setdefault("history", [BUILTIN_VERSION])
+        history = state.setdefault("history", [self.baseline])
         if not history or history[-1] != version_id:
             history.append(version_id)
         self._save_state(state)
@@ -555,21 +555,20 @@ class ModelRegistry:
 
     def rollback(self) -> dict:
         state = self._load_state()
-        history = state.get("history", [BUILTIN_VERSION])
-        current = state.get("active_version", BUILTIN_VERSION)
+        history = state.get("history", [self.baseline])
+        current = state.get("active_version", self.baseline)
         while history and history[-1] == current:
             history.pop()
         versions = state.get("versions", {})
         # Never back to a model that is gone, or that learned from data deleted since
-        while history and history[-1] != BUILTIN_VERSION:
-            if (self.root / history[-1] / "model.json").exists() and not versions.get(
-                history[-1], {}
-            ).get("affected_by_deletion"):
+        while history and history[-1] != self.baseline:
+            affected = versions.get(history[-1], {}).get("affected_by_deletion")
+            if self.model_path(history[-1]).exists() and not affected:
                 break
             history.pop()
-        target = history[-1] if history else BUILTIN_VERSION
+        target = history[-1] if history else self.baseline
         state["active_version"] = target
-        state["history"] = history or [BUILTIN_VERSION]
+        state["history"] = history or [self.baseline]
         self._save_state(state)
         return {"previous_version": current, "active_version": target}
 
@@ -624,7 +623,7 @@ class ModelRegistry:
         (folder / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 
     def delete_version(self, version_id: str) -> bool:
-        if version_id == BUILTIN_VERSION:
+        if version_id == self.baseline:
             raise ValueError("Cannot delete the built-in baseline model")
         state = self._load_state()
         if version_id not in state.get("versions", {}):
@@ -632,10 +631,16 @@ class ModelRegistry:
         if state.get("active_version") == version_id:
             self.rollback()
             state = self._load_state()
+        # The files first: if it is cut short, it is still listed, to try again
+        folder = self.root / version_id
+        try:
+            shutil.rmtree(folder)
+        except FileNotFoundError:
+            # A previous attempt may have removed the folder before saving the registry.
+            if folder.exists():
+                raise
         state["versions"].pop(version_id, None)
-        state["history"] = [v for v in state.get("history", []) if v != version_id] or [
-            BUILTIN_VERSION
-        ]
+        history = [v for v in state.get("history", []) if v != version_id]
+        state["history"] = history or [self.baseline]
         self._save_state(state)
-        shutil.rmtree(self.root / version_id, ignore_errors=True)
         return True

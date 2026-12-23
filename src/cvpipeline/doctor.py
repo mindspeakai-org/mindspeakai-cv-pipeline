@@ -17,12 +17,18 @@ from . import gles
 from .models import MODELS, ensure_model, model_path
 from .scene import DEFAULT_DETECTOR
 
-# What monitoring loads
+# What monitoring loads, and what of that it does without if it must: it recognises less then
 NEEDED = (DEFAULT_DETECTOR, "pose", "hand", "face_detector", "face_embedder")
+OPTIONAL = ("movinet_a0",)
+
+
+def needed(what: str) -> bool:
+    """Whether monitoring can't do without something that was checked."""
+    return what not in {f"model {name}" for name in OPTIONAL}
 
 
 def checks(download: bool = False) -> list[tuple[str, bool, str]]:
-    """(what, fine, detail or how to fix it), for everything monitoring needs."""
+    """(what, fine, detail or how to fix it), for everything monitoring uses."""
     found = [("python", sys.version_info >= (3, 12), sys.version.split()[0])]
     for package in ("opencv-python-headless", "mediapipe", "numpy"):
         try:
@@ -37,7 +43,7 @@ def checks(download: bool = False) -> list[tuple[str, bool, str]]:
     ffmpeg = shutil.which("ffmpeg")
     install = "not installed: `sudo apt install ffmpeg` (macOS: brew)"
     found.append(("ffmpeg", bool(ffmpeg), "found" if ffmpeg else install))
-    for name in NEEDED:
+    for name in (*NEEDED, *OPTIONAL):
         path = model_path(name)
         if path.exists() and _sha256(path) != MODELS[name][1]:
             if not download:
@@ -95,8 +101,9 @@ def main() -> None:
         print(f"Fetched {gles.fetch()}")
     found = checks(args.download)
     for what, fine, detail in found:
-        print(f"{'ok' if fine else 'MISSING':8} {what:28} {detail}")
-    sys.exit(0 if all(fine for _, fine, _ in found) else 1)
+        mark = "ok" if fine else "MISSING" if needed(what) else "note"
+        print(f"{mark:8} {what:28} {detail}")
+    sys.exit(0 if all(fine or not needed(what) for what, fine, _ in found) else 1)
 
 
 if __name__ == "__main__":

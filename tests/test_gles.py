@@ -99,6 +99,22 @@ def test_the_doctor_looks_for_each_model_where_it_is_kept(system, monkeypatch):
         "not downloaded yet: run `cvdoctor --download` with internet access",
     )
     assert "pose landmarker starts" not in found  # no libGLESv2 here, so MediaPipe isn't tried
+    # What monitoring can do without is looked for as well, and said not to be needed
+    assert "not downloaded" in found["model movinet_a0"][1]
+    assert not doctor.needed("model movinet_a0") and doctor.needed("model pose")
+
+
+def test_the_doctor_is_content_without_what_can_be_done_without(monkeypatch, capsys):
+    from cvpipeline import doctor
+
+    monkeypatch.setattr("sys.argv", ["cvdoctor"])
+    for missing, code, mark in (("movinet_a0", 0, "note"), ("pose", 1, "MISSING")):
+        found = [("python", True, "3.12"), (f"model {missing}", False, "not downloaded yet")]
+        monkeypatch.setattr(doctor, "checks", lambda download, found=found: found)
+        with pytest.raises(SystemExit) as done:
+            doctor.main()
+        assert done.value.code == code
+        assert f"{mark:8} model {missing}" in capsys.readouterr().out
 
 
 def test_the_doctor_hides_mediapipes_noise_but_not_its_failures(capfd):
