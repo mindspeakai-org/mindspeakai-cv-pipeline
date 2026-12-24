@@ -35,8 +35,9 @@ class Report:
     warnings: list[str]
 
 
-def train(examples: list[Example]) -> tuple[Classifier, Report]:
-    """Train on every clip, and report accuracy measured on held-out clips."""
+def train(examples: list[Example], fit=Classifier) -> tuple[Classifier, Report]:
+    """Train on every clip, and report accuracy measured on held-out clips. `fit` makes a model of
+    examples and a cutoff: the forest on how somebody moves, unless another is given."""
     warnings = []
     usable = [e for e in examples if len(e.features)]
     if len(usable) < len(examples):
@@ -62,12 +63,12 @@ def train(examples: list[Example]) -> tuple[Classifier, Report]:
             "There are no background clips, so everyday movement may be mistaken for an activity"
         )
 
-    report, cutoff = evaluate(usable)
+    report, cutoff = evaluate(usable, fit)
     report.warnings = warnings + report.warnings
-    return Classifier(usable, cutoff), report
+    return fit(usable, cutoff), report
 
 
-def evaluate(examples: list[Example]) -> tuple[Report, float]:
+def evaluate(examples: list[Example], fit=Classifier) -> tuple[Report, float]:
     """Cross-validate, and pick how confident the model must be to speak up.
 
     Whole sessions are held out when possible. Clips from one sitting look alike, so testing on
@@ -86,7 +87,7 @@ def evaluate(examples: list[Example]) -> tuple[Report, float]:
     def is_alarm(example: Example, said: str) -> bool:
         return example.background and said not in background | {UNSURE}
 
-    results = cross_validate(examples, by_session=not single)
+    results = cross_validate(examples, not single, fit)
     backgrounds = sum(e.background for e in examples)
     cutoff = choose_cutoff(results, is_alarm, MAX_FALSE_ALARMS * backgrounds)
     confusion = confusion_table(results, cutoff)

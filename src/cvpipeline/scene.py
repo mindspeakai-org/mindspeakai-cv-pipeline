@@ -35,6 +35,7 @@ from dataclasses import asdict, dataclass, field
 import cv2
 import numpy as np
 
+from .kinds import TRACKED
 from .models import ensure_model
 
 # COCO's classes in the detector's order: the class id is the position in this list.
@@ -55,21 +56,6 @@ PETS = frozenset({"cat", "dog"})
 # COCO's furniture, electronic, appliance, kitchen, food, accessory and indoor groups. Vehicles,
 # street furniture, sports gear and wild animals are dropped: indoors they are only mistakes.
 HOUSEHOLD = frozenset(LABELS[24:29] + LABELS[39:56] + LABELS[56:80])
-# The things followed from frame to frame (`objects`), and what each is called there.
-TRACKED = {
-    "bottle": "bottle",
-    "cup": "cup",
-    "wine glass": "glass",
-    "cell phone": "phone",
-    "laptop": "laptop",
-    "book": "book",
-    "backpack": "backpack",
-    "remote": "remote",
-    "chair": "chair",
-    "couch": "sofa",
-    "dining table": "table",
-    "bed": "bed",
-}
 _TRACKED_IDS = np.array([LABELS.index(label) for label in TRACKED])
 
 # Model name -> the input size it was trained at, in pixels. All share one output format.
@@ -89,9 +75,10 @@ MIN_CONFIDENCE = 0.35
 WEAK_PERSON = 0.1  # person boxes from here up to MIN_CONFIDENCE may continue a track
 # Per detector, where its scores differ from YOLOX's: (min_confidence, weak_people). D-FINE-N's
 # were chosen on development footage (PHASE_9A_1.md): 0.55 counted people best end to end,
-# and 0.25 keeps about as many weak boxes as YOLOX-Tiny keeps at 0.1. Detectors not listed were
-# only benchmarked, which sweeps its own thresholds.
-OPERATING = {"dfine_n": (0.55, 0.25)}
+# and 0.25 keeps about as many weak boxes as YOLOX-Tiny keeps at 0.1. D-FINE-S needed 0.1 more than
+# D-FINE-N to be as precise there, so it has 0.1 more here; that was not tried end to end.
+# Detectors not listed were only benchmarked, which sweeps its own thresholds.
+OPERATING = {"dfine_n": (0.55, 0.25), "dfine_s": (0.65, 0.35)}
 WEAK_OBJECT = 0.2  # boxes of TRACKED things from here up may continue one already followed
 SCHEDULES = ("always", "every_2", "every_3", "motion", "uncertainty", "adaptive")
 NMS_OVERLAP = 0.45  # boxes of one class overlapping more than this are the same thing
@@ -451,6 +438,15 @@ def overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float
     if not shared:
         return 0.0
     return shared / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - shared)
+
+
+def part_of(box: tuple, other: tuple) -> float:
+    """The share of a box that lies inside another."""
+    width = min(box[2], other[2]) - max(box[0], other[0])
+    height = min(box[3], other[3]) - max(box[1], other[1])
+    if width <= 0 or height <= 0:
+        return 0.0
+    return width * height / max((box[2] - box[0]) * (box[3] - box[1]), 1e-9)
 
 
 class FrameRate:

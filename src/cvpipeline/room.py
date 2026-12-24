@@ -46,7 +46,9 @@ import numpy as np
 from . import appearance
 from .faces import MATCH, FaceReader, average, match, similarity
 from .interactions import Doing, Interactions, Note, Seen
+from .kinds import TRACKED
 from .pose import Pose, PoseEstimator
+from .scene_cut import SceneCutDetector
 from .posture import (
     LEARNED,
     LEGS,
@@ -342,6 +344,7 @@ class Room:
         doorway: Doorway | None = None,
         model: PostureModel | None = None,
         interactions: Interactions | None = None,
+        scene_cut: bool = False,
     ):
         """`gallery()` gives everyone's enrolled faces, and is asked again before each look.
         `model` reads the poses the rules can't; without it, the one in POSTURE_MODEL does.
@@ -389,6 +392,7 @@ class Room:
         self._was: dict[int, int] = {}  # person: when an ended segment of theirs ended, latest
         self._parted: list[Parted] = []
         self._interactions = interactions
+        self._cut_detector = SceneCutDetector() if scene_cut else None
         self._out = Update()
 
     def scheduler_hints(self) -> dict:
@@ -415,9 +419,11 @@ class Room:
         image: np.ndarray,
         skeleton: bool = False,
         paths: bool = False,
+        inspect: bool = False,
     ) -> Update:
         """Take in one analysed frame. Frames must come in time order. With `skeleton` the view
-        has everyone's body points, and with `paths` what each way of recognising made of them."""
+        has everyone's body points, with `paths` what each way of recognising made of them, and
+        with `inspect` what became of every object detected."""
         self._out = Update()
         now = observation.timestamp_ms
         if self._last_ms is not None:
@@ -435,7 +441,33 @@ class Room:
             "detector_reason": observation.detector_reason,
             "detector_age_ms": observation.detector_age_ms,
             "predicted_only": not observation.detector_ran,
+            "scene_cut": False,
         }
+        if self._cut_detector is not None:
+            cut = self._cut_detector.observe(image, self._clock)
+            timings["scene_cuts"] = self._cut_detector.cuts
+            if cut.is_cut:
+                timings["scene_cut"] = True
+                for person in list(self.people.values()):
+                    self._leave(person, "scene_cut")
+                self._tracker.end_all()
+                self._things.clear()
+                self._small = None
+                self._small_people = []
+                self._camera = np.zeros(2)
+                self._camera_moved_last = False
+                if self._interactions is not None:
+                    self._interactions.interrupt(forget=True)
+                    self._keep_actions(self._interactions.take_ended())
+                self._event(
+                    "scene_cut",
+                    now,
+                    detail={
+                        "hist_dist": round(cut.hist_dist, 3),
+                        "struct_dist": round(cut.struct_dist, 3),
+                        "score": round(cut.score, 3),
+                    },
+                )
         start = time.perf_counter()
         if observation.detector_ran:
             self._follow_camera(
@@ -480,6 +512,13 @@ class Room:
         self._occupancy(now)
         self._checkpoint(now)
         self._out.view = self._view(observation, skeleton, paths, timings)
+        if self._interactions is not None and self._interactions.paths.objects:
+            # Of the kinds that are followed, only what is believed to be there is to be shown
+            self._out.view["others"] = [
+                i for i, thing in enumerate(observation.objects) if thing.label not in TRACKED
+            ]
+        if inspect and self._interactions is not None:
+            self._out.view["inspection"] = self._inspection(observation)
         return self._out
 
     def camera(self, status: str) -> Update:
@@ -1220,6 +1259,14 @@ class Room:
                     "age": round(self._clock - item.last_seen, 1),
                     "confidence": round(item.confidence, 2),  # of that detection
                     "tracking": round(item.trust(self._clock), 2),
+                    # Across all kinds, and the same if it turns out to be another kind
+                    "track": item.track,
+                    "since": self._real(item.first_seen),
+                    "sources": sorted(item.sources),  # "whole" picture, "closer" look
+                    "stability": round(item.stability, 2),  # evidence for its name, of all lately
+                    "uncertainty": round(item.uncertainty, 3),
+                    "alternatives": item.alternatives(5),
+                    "reason": item.reason,  # why it is believed to be there
                     "held_by": holder[0].track_id if holder else None,
                     "hand": holder[1].hold.hand if holder else None,
                 }
@@ -1231,6 +1278,62 @@ class Room:
                 for relation in told.relationships()
                 for since in (relation["since"],)
             ],
+        }
+
+    def _inspection(self, observation: Observation) -> dict:
+        """What became of every object detected in this frame, and where it was looked closer."""
+        told = self._interactions
+        found = []
+        for candidate in told.items.candidates:
+            sighting, item = candidate.sighting, candidate.item
+            confirmed = item is not None and item.number > 0
+            found.append(
+                {
+                    "names": _named(sighting.scores),  # strongest first, all the detector's own
+                    "whole": _round(max(sighting.whole.values(), default=None), 2),
+                    "closer": _round(max(sighting.closer.values(), default=None), 2),
+                    "bbox": list(_whole(sighting.box)),
+                    "state": "confirmed" if confirmed else "ignored" if item is None else "unsure",
+                    "id": item.id if confirmed else None,
+                    "track": item.track if confirmed else None,
+                    "lately": None if item is None else _named(item.names),
+                    "seconds": None if item is None else round(self._clock - item.first_seen, 1),
+                    "reason": candidate.reason,
+                }
+            )
+        for thing in observation.objects:
+            if thing.label not in TRACKED:
+                found.append(
+                    {
+                        "names": [[thing.label, round(thing.confidence, 2)]],
+                        "whole": round(thing.confidence, 2),
+                        "closer": None,
+                        "bbox": list(thing.bbox),
+                        "state": "ignored",
+                        "id": None,
+                        "track": None,
+                        "lately": None,
+                        "seconds": None,
+                        "reason": "Not a kind that is followed",
+                    }
+                )
+        return {
+            "candidates": found,
+            "crops": [
+                {
+                    "bbox": list(look.place),
+                    "why": look.why,
+                    "hands": list(look.hands),
+                    "track_id": look.track_id,
+                    "ms": round(look.took, 1),
+                    "found": [_seen_there(thing) for thing in look.found],
+                    "left_out": [
+                        _seen_there(thing) | {"reason": why} for thing, why in look.left_out
+                    ],
+                }
+                for look in told.looked
+            ],
+            "hands": told.hands_at(),
         }
 
     # Faces
@@ -1681,6 +1784,19 @@ class Room:
             "events": [event.to_dict() for event in self._out.events],
             "metrics": {k: round(v, 1) if isinstance(v, float) else v for k, v in timings.items()},
         }
+
+
+def _named(scores: dict) -> list:
+    """Names and how sure of each, strongest first."""
+    return [[name, round(score, 2)] for name, score in sorted(scores.items(), key=lambda s: -s[1])]
+
+
+def _seen_there(thing: Detection) -> dict:
+    return {
+        "name": TRACKED.get(thing.label, thing.label),
+        "confidence": round(thing.confidence, 2),
+        "bbox": [round(v) for v in thing.bbox],
+    }
 
 
 def _head(person: Person) -> tuple:

@@ -164,14 +164,15 @@ def _nearest(x: np.ndarray, known: np.ndarray) -> np.ndarray:
 Results = list[tuple[Example, list[Prediction]]]
 
 
-def cross_validate(examples: list[Example], by_session: bool, caution: Caution = STRICT) -> Results:
-    """Predict every clip with a model that never saw it, or its session if by_session."""
+def cross_validate(examples: list[Example], by_session: bool, fit=Classifier) -> Results:
+    """Predict every clip with a model that never saw it, or its session if by_session. `fit`
+    makes a model of examples and a cutoff."""
     labels = sorted({e.label for e in examples})
     groups = [e.session if by_session else i for i, e in enumerate(examples)]
     results = []
     for held_out in folds(examples, groups, labels):
         kept = [e for e, group in zip(examples, groups, strict=True) if group not in held_out]
-        model = Classifier(kept, cutoff=0, caution=caution)
+        model = fit(kept, 0)
         results += [
             (example, model.predict(example.features))
             for example, group in zip(examples, groups, strict=True)

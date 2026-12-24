@@ -2,6 +2,7 @@
 
   uv run python evaluation/action_learning.py watch DATASET CACHE [--part 0 --of 6]
   uv run python evaluation/action_learning.py learn CACHE --out REPORT.json [--save] [--folds DIR]
+  uv run python evaluation/action_learning.py library CACHE
 
 DATASET is the folder with HMDB51's `videos/<class>/*.avi` and the `landmarks/` that
 `extract_dataset.py` made from them. Only clips of the development films in `split.json` are opened.
@@ -23,6 +24,10 @@ and writes them into the package. `--folds DIR` writes the pairs of the first sp
 each hasn't seen, so that `actions_compare.py` can measure the whole program on clips its models
 never saw.
 
+`library` writes into the package what activities taught at home are told from
+(`cvpipeline.custom.library`): a few moments of PER clips of each class, from as many films as
+there are, as the video model's answers.
+
 Classes nobody has labelled clips for (brushing teeth, a phone at the ear, picking up, putting
 down, reaching, bending) can't be taught here, and are not claimed.
 """
@@ -31,6 +36,7 @@ import argparse
 import json
 import time
 from collections import Counter
+from itertools import zip_longest
 from pathlib import Path
 
 import cv2
@@ -41,12 +47,13 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
-from cvpipeline import movement_model, video_actions
+from cvpipeline import custom, movement_model, video_actions
+from cvpipeline.classifier import Example
 from cvpipeline.landmarks import ClipLandmarks
-from cvpipeline.movement import recorded, rows
+from cvpipeline.movement import rows
 from cvpipeline.movement_model import MovementModel
 from cvpipeline.posture_model import Tree
-from cvpipeline.video_actions import EVERY, LEAST, OTHER, Head, Stream, VideoModel, picture, squash
+from cvpipeline.video_actions import LONGEST, OTHER, Head, VideoModel, squash
 
 HERE = Path(__file__).parent
 # What each class shows, as the program calls it. Pouring and smoking are never told: they are
@@ -70,6 +77,7 @@ MOVEMENTS = {
 }
 MOMENTS = 4  # of each clip learned from, spread evenly: a long clip counts no more than a short one
 SPLITS = 3
+PER = 25  # clips of each class in the library
 FALSE = (0.005, 0.01, 0.02, 0.05)  # shares of the other clips at which recall is told
 
 
@@ -104,32 +112,11 @@ def watch(dataset: Path, cache: Path, part: int, of: int) -> None:
 def look(landmarks: Path, video: Path, model: VideoModel) -> dict:
     """What both paths would have to go on in one clip."""
     clip = ClipLandmarks.load(landmarks)
-    body = list(recorded(clip))
-    capture = cv2.VideoCapture(str(video))
-    fps = capture.get(cv2.CAP_PROP_FPS) or 30
-    answers, answered, scales, stream = [], [], [], Stream()
-    due, at, index = 0.0, 0, -1
-    while True:
-        ok, image = capture.read()
-        index += 1
-        if not ok:
-            break
-        clock = index / fps
-        while at < len(body) and body[at][0] <= clock + 1e-6:
-            scales.append(body[at][2])
-            at += 1
-        if clock + 1e-6 < due or not at or clock - body[at - 1][0] > EVERY:
-            continue
-        due = max(due + EVERY, clock)
-        neck = body[at - 1][1][[11, 12], :2].mean(axis=0)
-        height, width = image.shape[:2]
-        shown = picture(image, neck, float(np.median(scales[-50:])), (0, 0, width, height))
-        if shown is not None:
-            answers.append(model.step(stream, shown))
-            answered.append(clock)
+    answered, answers = video_actions.watch(video, clip, model)
     return {
-        "answers": np.array(answers, np.float16).reshape(-1, 600),
-        "answered": np.array(answered),
+        "looks": LONGEST,  # which answers there are depends on it
+        "answers": answers.astype(np.float16),
+        "answered": answered,
         "movement": rows(clip).astype(np.float32),
     }
 
@@ -138,13 +125,16 @@ def read(cache: Path) -> list[dict]:
     found = []
     for path in sorted(cache.glob("*/*.npz")):
         with np.load(path) as kept:
-            answers = kept["answers"].astype(np.float32)[LEAST - 1 :]
+            if "looks" not in kept or kept["looks"] != LONGEST:
+                raise SystemExit(f"{path} was watched in another way. Watch the clips again")
+            answers = kept["answers"].astype(np.float32)
             found.append(
                 {
                     "label": path.parent.name,
                     "name": path.stem,
                     "source": str(kept["film"]),
                     "pictures": squash(answers) if len(answers) else answers.reshape(0, 600),
+                    "answered": kept["answered"],
                     "movement": kept["movement"],
                 }
             )
@@ -261,6 +251,43 @@ def learn(cache: Path, out: Path, save: bool, folds_dir: Path | None) -> None:
         movement_model.PATH.write_text(json.dumps(teach_forest(clips).to_dict()) + "\n")
 
 
+def others(clips: list[dict]) -> dict[str, list[Example]]:
+    """What activities taught at home are told from, made of these clips: of each class, one from
+    every film in turn until there are PER, and MOMENTS of each."""
+    classes: dict[str, dict[str, list[dict]]] = {}
+    for clip in clips:
+        if len(clip["pictures"]):
+            classes.setdefault(clip["label"], {}).setdefault(clip["source"], []).append(clip)
+    found = {}
+    for label, by_film in sorted(classes.items()):
+        turns = zip_longest(*(by_film[film] for film in sorted(by_film)))
+        found[label] = [
+            Example(custom.OTHER, f"film {clip['source']}", moments(clip["pictures"]), True)
+            for clip in [clip for turn in turns for clip in turn if clip is not None][:PER]
+        ]
+    return found
+
+
+def moments(seen: np.ndarray) -> np.ndarray:
+    count = len(seen)
+    return seen[np.unique(np.linspace(0, count - 1, min(MOMENTS, count)).round().astype(int))]
+
+
+def library(cache: Path) -> None:
+    """Write the package's own. The same whenever it is made from the same cache."""
+    found = others(read(cache))
+    clips = [(kind, clip) for kind, of_kind in found.items() for clip in of_kind]
+    np.savez_compressed(
+        custom.LIBRARY,
+        seen=np.concatenate([clip.features for _, clip in clips]).astype(np.float16),
+        clip=np.repeat(np.arange(len(clips)), [len(c.features) for _, c in clips]).astype(np.int16),
+        kind=np.array([kind for kind, _ in clips]),
+        film=np.array([clip.session.removeprefix("film ") for _, clip in clips]),
+    )
+    size = custom.LIBRARY.stat().st_size / 1e6
+    print(f"{len(clips)} clips of {len(found)} classes, {size:.1f} MB")
+
+
 def hmdb_clip(clip: dict):
     """What `hmdb.source_folds` looks at."""
     return argparse.Namespace(label=clip["label"], source=clip["source"])
@@ -279,9 +306,12 @@ def main() -> None:
     learning.add_argument("--out", type=Path, required=True)
     learning.add_argument("--save", action="store_true")
     learning.add_argument("--folds", type=Path)
+    commands.add_parser("library").add_argument("cache", type=Path)
     options = parser.parse_args()
     if options.command == "watch":
         watch(options.dataset, options.cache, options.part, options.of)
+    elif options.command == "library":
+        library(options.cache)
     else:
         learn(options.cache, options.out, options.save, options.folds)
 

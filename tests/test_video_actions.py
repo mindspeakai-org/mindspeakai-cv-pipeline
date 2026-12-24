@@ -4,17 +4,22 @@ happens when it is late or can't work."""
 import json
 from threading import Event
 
+import cv2
 import numpy as np
 import pytest
+from movement import person
 
 from cvpipeline import video_actions
 from cvpipeline.models import model_path
 from cvpipeline.video_actions import (
     ABOVE,
     CROP,
+    EVERY,
     FRAMES,
     GREY,
+    LEAD,
     LEAST,
+    LONGEST,
     MODEL,
     OTHER,
     SIZE,
@@ -23,6 +28,7 @@ from cvpipeline.video_actions import (
     VideoModel,
     VideoReader,
     picture,
+    watch,
 )  # fmt: skip
 
 SCALE = 100
@@ -268,6 +274,79 @@ def test_answers_that_are_not_numbers_are_a_failure():
 
 
 @pytest.mark.skipif(not model_path(MODEL).exists(), reason="the video model isn't downloaded")
+# A recorded clip
+
+
+def filmed(folder, clip):
+    """A video as long as a made-up clip, every frame a shade lighter than the one before."""
+    path = folder / "video.mp4"
+    size = (clip.width, clip.height)
+    video = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), clip.fps, size)
+    for index in range(clip.frames):
+        video.write(np.full((clip.height, clip.width, 3), index, np.uint8))
+    video.release()
+    return path
+
+
+class Counting:
+    """Answers with how many pictures it has been shown, and notes how light each was."""
+
+    def __init__(self):
+        self.light = []
+
+    @property
+    def shown(self):
+        return len(self.light)
+
+    def step(self, stream, image):
+        assert image.shape == (SIZE, SIZE, 3)
+        self.light.append(float(image.mean()))
+        logits = np.zeros(600)
+        logits[self.shown] = 9
+        return logits
+
+
+def test_a_recorded_clip_is_shown_as_somebody_in_front_of_a_camera_is(tmp_path):
+    clip, model = person("comb", seconds=3), Counting()
+    times, answers = watch(filmed(tmp_path, clip), clip, model)
+    # Fifteen pictures, and no answer to the first few: it is never asked that early live
+    assert times == pytest.approx(np.arange(LEAST - 1, 15) * EVERY) and answers.shape[1] == 600
+    # The frame of that moment: the video's own coding makes each a few shades darker
+    assert model.light == pytest.approx(clip.fps * np.arange(15) * EVERY, abs=4)
+    assert answers.argmax(axis=1).tolist() == list(range(LEAST, 16))  # one look, all of it
+
+
+def test_only_the_part_of_a_clip_that_shows_something_is_watched(tmp_path):
+    clip, model = person("comb", seconds=3), Counting()
+    times, answers = watch(filmed(tmp_path, clip), clip, model, (1.0, 2.0))
+    assert times == pytest.approx(1 + np.arange(LEAST - 1, 6) * EVERY) and len(answers) == 2
+    assert model.light == pytest.approx(clip.fps * (1 + np.arange(6) * EVERY), abs=4)
+
+
+def test_a_long_clip_is_watched_in_looks_as_long_as_live_ones(tmp_path):
+    clip, model = person("comb", seconds=8), Counting()
+    times, answers = watch(filmed(tmp_path, clip), clip, model)
+    pictures = round(LONGEST / EVERY)  # in the first look
+    # The next begins with the last LEAD pictures again, the newest of them the one it is at
+    assert model.shown == 40 + LEAD - 1
+    assert model.light[pictures : pictures + LEAD] == pytest.approx(
+        clip.fps * np.arange(pictures - LEAD + 1, pictures + 1) * EVERY, abs=4
+    )
+    # and has nothing to say until it has seen LEAST of them
+    quiet = pictures + np.arange(LEAST - LEAD)
+    assert times == pytest.approx(np.delete(np.arange(LEAST - 1, 40), quiet - (LEAST - 1)) * EVERY)
+    assert len(answers) == len(times)
+
+
+def test_a_clip_nobody_is_seen_in_or_that_is_gone_shows_nothing(tmp_path):
+    clip, model = person("comb", seconds=2), Counting()
+    clip.pose[:] = np.nan
+    times, answers = watch(filmed(tmp_path, clip), clip, model)
+    assert (len(times), answers.shape, model.shown) == (0, (0, 600), 0)
+    times, answers = watch(tmp_path / "gone.mp4", person("comb", seconds=2), model)
+    assert (len(times), answers.shape, model.shown) == (0, (0, 600), 0)
+
+
 def test_the_real_model_watches_a_stream():
     model = VideoModel()
     random = np.random.default_rng(0)

@@ -7,9 +7,9 @@ processor.
 
 Kinetics has "tasting beer" and "sipping cup" but no drinking, and in a living room its likeliest
 class is often absurd. So a small layer of our own (`Head`) turns its 600 answers into the few
-kinds of activity it was taught with labelled clips (`evaluation/action_learning.py`). For anything
-else there is no answer: reading, phones and brushing teeth were tried or couldn't be, and aren't
-claimed.
+kinds of activity it was taught with labelled clips (`evaluation/action_learning.py`). What a home
+teaches it besides is another such layer, of that home's own (`custom`). For anything else there is
+no answer: reading, phones and brushing teeth were tried or couldn't be, and aren't claimed.
 
 `picture` cuts out what it is shown: a square round one person's shoulders, sized by their body, in
 which anybody else is painted over. Where two people can't be told apart there is no picture.
@@ -18,6 +18,8 @@ which anybody else is painted over. Where two people can't be told apart there i
 it. What waits is bounded: when the computer can't keep up, the oldest pictures are left out, and
 the answers say when what they saw was. Pictures are held in memory for seconds and never stored.
 If the model can't be loaded, `problem` says why, and everything else goes on without it.
+
+`watch` shows it a recorded clip the same way, for teaching from clips what is recognised live.
 """
 
 import json
@@ -32,7 +34,9 @@ from threading import Condition, Thread
 import cv2
 import numpy as np
 
+from .landmarks import ClipLandmarks
 from .models import ensure_model
+from .movement import SHOULDER, recorded
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +48,12 @@ EVERY = 0.2  # seconds from picture to picture: it learned from five a second
 FRAMES = 16  # an answer is about at most this many of the latest: 3.2 seconds
 LEAST = 5  # and isn't given before it has seen this many
 LEAD = 3  # pictures from before a hand came up, to begin with
+# Seconds one look at somebody lasts before the model begins anew with them, with their latest LEAD
+# pictures. Each of its sixteen averages is over the latest FRAMES pictures of what the one before
+# it made of them, so its answers go on changing for far longer than that after it began: watching
+# the same pouring for 12 seconds was taken for something else five times as often as watching it
+# anew every 6.4. And nothing was ever learned from a longer look than a clip of a few seconds.
+LONGEST = 6.4
 WAITING = 12  # pictures that may wait, of everyone together: any more, and answers come too late
 OTHER = "other"  # the head's answer for none of the kinds it knows
 
@@ -168,6 +178,8 @@ class Answer:
     frames: int
     scores: dict[str, float]  # by kind of activity, with OTHER; they sum to 1
     top: tuple[tuple[str, float], ...]  # the model's own likeliest classes
+    # All 600 of its answers, as a head takes them (`squash`): for what was taught at home
+    seen: np.ndarray | None = field(default=None, compare=False)
 
 
 def picture(
@@ -278,6 +290,13 @@ class VideoReader:
             self._people.pop(who, None)
             self._waiting = deque(entry for entry in self._waiting if entry[0] != who)
 
+    def reset(self) -> None:
+        """Atomically drop all watched people and pending queued frames (e.g. on a scene cut)
+        so delayed async predictions from the previous scene cannot land after the reset."""
+        with self._changed:
+            self._people.clear()
+            self._waiting.clear()
+
     def close(self) -> None:
         with self._changed:
             self._closed = True
@@ -318,7 +337,7 @@ class VideoReader:
             if len(stream.times) >= LEAST:
                 answer = Answer(
                     stream.times[0], at, len(stream.times), self._model.head.scores(logits),
-                    _likeliest(logits, self._model.labels),
+                    _likeliest(logits, self._model.labels), squash(logits),
                 )  # fmt: skip
             took = 1000 * (time.perf_counter() - began)
         except Exception as error:  # a missing file or library: actions do without it
@@ -333,6 +352,59 @@ class VideoReader:
             self.shown += 1
             if self._people.get(who) is watched:  # else they were forgotten meanwhile
                 watched.answer = answer
+
+
+def watch(
+    video: Path, clip: ClipLandmarks, model: VideoModel, part: tuple[float, float] | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Show the model a recorded clip, or only the `part` of it between two moments in seconds, as
+    it is shown somebody in front of a camera: a picture of them every EVERY seconds, cut out by
+    their body points, in looks of LONGEST seconds that each begin with the LEAD pictures before.
+    Returns its 600 answers and when each was given: those it would give live, so none about
+    fewer than LEAST pictures."""
+    since, until = part or (0.0, np.inf)
+    body = [found for found in recorded(clip) if since <= found[0] <= until]
+    capture = cv2.VideoCapture(str(video))
+    try:
+        fps = capture.get(cv2.CAP_PROP_FPS) or 30
+        times, answers, scales = [], [], []
+        stream, began, looked, lately = Stream(), since, 0, deque(maxlen=LEAD)
+        due, at, index = since, 0, -1
+        while capture.grab():
+            index += 1
+            clock = index / fps
+            if clock > until:
+                break
+            while at < len(body) and body[at][0] <= clock + 1e-6:
+                scales.append(body[at][2])
+                at += 1
+            if clock + 1e-6 < due or not at or clock - body[at - 1][0] > EVERY:
+                continue
+            ok, image = capture.retrieve()
+            if not ok:
+                break
+            due = max(due + EVERY, clock)
+            neck = body[at - 1][1][[*SHOULDER.values()], :2].mean(axis=0)
+            height, width = image.shape[:2]
+            shown = picture(image, neck, float(np.median(scales[-50:])), (0, 0, width, height))
+            if shown is None:
+                continue
+            lately.append(shown)
+            if looked and clock - began >= LONGEST:
+                stream, began, looked = Stream(), clock, 0
+                for earlier in [*lately][:-1]:
+                    model.step(stream, earlier)
+                    looked += 1
+            elif not looked:
+                began = clock
+            answer = model.step(stream, shown)
+            looked += 1
+            if looked >= LEAST:
+                answers.append(answer)
+                times.append(clock)
+    finally:
+        capture.release()
+    return np.array(times), np.array(answers, np.float32).reshape(-1, 600)
 
 
 def _likeliest(logits: np.ndarray, labels: list[str], count: int = 3) -> tuple:

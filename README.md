@@ -266,14 +266,15 @@ room = Room("session-1", PoseEstimator(), interactions=everything)
 
 | File | What it does |
 |---|---|
+| `kinds.py` | Every kind of thing that is followed, how sure the detector must be of it, and what else holds of it |
 | `objects.py` | Follows things from frame to frame, and tells what was seen from what was not |
 | `hands.py` | Reads the fingers of one hand, only when it is near something, and only if the hand is that person's |
-| `closer.py` | A second look by the detector, at full resolution, round a hand in which nothing was found |
+| `closer.py` | A second look by the detector, at full resolution, round a hand or something the whole picture is unsure of |
 | `movement.py`, `movement_model.py` | Describes how someone moved over the last 0.5 to 8 seconds, and what that looks like |
 | `video_actions.py` | Shows a pretrained video model (MoViNet-A0-Stream, Apache-2.0) one person at a time, in a thread of its own |
 | `fusion.py` | What the evidence comes to: strongly supported, possible, uncertain, or nothing |
 | `interactions.py` | What is between people and things over the last seconds, and what they are doing |
-| `custom.py` | Activities taught at home: examples from recorded clips, training, checks, versions |
+| `custom.py` | Activities taught at home: what the video model answers to recorded clips, a layer learned from that beside film clips of other activities, checks, versions |
 
 The main repository's
 [ACTION_RECOGNITION.md](https://github.com/mindspeakai-org/mindspeakai-cv-demo/blob/main/ACTION_RECOGNITION.md)
@@ -287,9 +288,13 @@ the rest and how it is put together.
 | `actions_compare.py videos VIDEO...` | The same for each way of recognising, side by side |
 | `actions_compare.py speed VIDEO...` | What each way costs, playing videos in their own time |
 | `actions_compare.py clips`, `table` | Each way on labelled film clips, with models that never saw the film |
+| `objects_compare.py photos`, `scores` | What the detector finds on labelled photos of COCO, for each kind, limit and size |
+| `objects_compare.py clips`, `table` | Which objects are recognised in the stock videos listed in `objects_clips.json`, for each step of Phase 9D.1 |
 | `action_learning.py watch`, `learn` | Teaches the two small models in `src/cvpipeline/data/` again |
+| `action_learning.py library` | Writes `data/activity_library.npz` again: what the video model answers to 350 film clips of fourteen activities |
+| `taught_actions.py` | How well an activity is recognised once it is taught from a few clips, as the Train page teaches it, in films neither it nor its library saw |
 
-`data/video_head.json` and `data/movement_model.json` were taught with clips of
+`data/video_head.json`, `data/movement_model.json` and `data/activity_library.npz` were made with clips of
 [HMDB51](https://serre-lab.clps.brown.edu/resource/hmdb-a-large-human-motion-database/) (CC BY 4.0; H. Kuehne,
 H. Jhuang, E. Garrote, T. Poggio and T. Serre, *HMDB: A Large Video Database for Human Motion Recognition*,
 ICCV 2011). They hold numbers learned from it, and no part of any clip.

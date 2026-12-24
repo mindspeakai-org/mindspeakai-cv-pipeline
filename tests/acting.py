@@ -5,6 +5,8 @@ name and a confidence. `Stage` plays both to `Interactions`, frame by frame. `Pi
 `Moves` stand in for the video model and the movement forest, and say what a test has them say.
 """
 
+import zlib
+
 import numpy as np
 
 from cvpipeline.interactions import Interactions, Seen
@@ -102,12 +104,13 @@ class Person:
 
 
 class Pictures:
-    """Says `says`, or `says(who, t)`, of anybody it was shown for long enough: scores by kind."""
+    """Says `says`, or `says(who, t)`, of anybody it was shown for long enough: scores by kind. Its
+    600 answers themselves are `seen`, or `seen(who, t)`."""
 
     problem, loaded, took = None, True, 8.5
 
-    def __init__(self, says):
-        self.says = says
+    def __init__(self, says, seen=None):
+        self.says, self.seen = says, np.zeros(600) if seen is None else seen
         self.shown = {}  # when the pictures of each were taken
         self.forgot = []
 
@@ -119,12 +122,21 @@ class Pictures:
         if len(times) < LEAST:
             return None
         scores = self.says(who, times[-1]) if callable(self.says) else self.says
-        rest = {OTHER: 1 - sum(scores.values())}
-        return Answer(times[0], times[-1], len(times), {**scores, **rest}, (("a class", 0.5),))
+        scores = {**scores, OTHER: 1 - sum(scores.values())}
+        seen = self.seen(who, times[-1]) if callable(self.seen) else self.seen
+        return Answer(times[0], times[-1], len(times), scores, (("a class", 0.5),), seen)
 
     def forget(self, who):
         self.shown.pop(who, None)
         self.forgot.append(who)
+
+
+def answered(what, seed=0, moments=10):
+    """What the video model might answer, `moments` times, while somebody does `what`: each kind
+    of thing in its own corner of its 600 answers, a little different each time."""
+    centre = np.random.default_rng(zlib.crc32(what.encode())).normal(size=600)
+    found = 2 * centre + np.random.default_rng(seed).normal(size=(moments, 600))
+    return found - found.mean(axis=1, keepdims=True)
 
 
 class Moves:

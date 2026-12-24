@@ -9,9 +9,10 @@ from test_interactions import LAP, bottle, cup, drink, one, raised
 
 from cvpipeline import interactions
 from cvpipeline.activity import UNSURE
+from cvpipeline.closer import Look
 from cvpipeline.fusion import Paths
 from cvpipeline.interactions import THINGS_ONLY
-from cvpipeline.video_actions import EVERY, FRAMES, LEAD, SIZE
+from cvpipeline.video_actions import EVERY, FRAMES, LEAD, LONGEST, SIZE
 
 ALL = Paths()
 LIPS = (495, 188)  # the left hand with a cup at the mouth, which is at (480, 160)
@@ -323,6 +324,24 @@ def test_a_hand_at_the_ear_with_nothing_seen_in_it():
     assert going.kind == "hand_at_ear" and [sign.seen for sign in going.signs] == [True]
 
 
+@pytest.mark.parametrize("where", [(480, 108), (500, 112), (462, 110)])
+def test_a_hand_resting_on_top_of_the_head_is_not_at_an_ear(where):
+    # The ears are at 146 and a body scale is 91 pixels here: the top of a head is as near an ear
+    # as a hand held to it is, so it was said to be at the ear
+    hand = lambda t: path(t, (0, LAP), (3, LAP), (3.8, where), (8, where), (8.8, LAP))  # noqa: E731
+    stage = staged(NOTHING).play(12, one(hand), nothing)
+    assert stage.kinds == ["hand_on_head"]  # and neither at the ear nor at the face
+    done = only(stage, "hand_on_head")
+    assert done.since == pytest.approx(3.6, abs=0.4) and done.until == pytest.approx(8.2, abs=0.4)
+    assert said(done, "It is above the ears") is True
+
+
+@pytest.mark.parametrize("where", [(506, 150), (512, 136), (506, 168)])
+def test_a_hand_beside_the_head_is_still_at_the_ear(where):
+    hand = lambda t: path(t, (0, LAP), (3, LAP), (3.8, where), (8, where), (8.8, LAP))  # noqa: E731
+    assert staged(NOTHING).play(12, one(hand), nothing).kinds == ["hand_at_ear"]
+
+
 def test_touching_the_face_waits_for_what_the_pictures_say():
     face = (480, 150)
     hand = lambda t: path(t, (0, LAP), (3, LAP), (3.6, face), (5.4, face), (6, LAP))  # noqa: E731
@@ -505,14 +524,14 @@ def test_no_more_than_two_are_watched_at_once():
 def test_watching_begins_again_when_a_sip_would_be_lost_in_a_long_nothing():
     """The hand has been up at the chin for long; then the cup comes to the mouth."""
     near = (500, 262)  # 1.1 body scales from the mouth
-    hand = lambda t: path(t, (0, near), (8, near), (8.5, LIPS), (10, LIPS))  # noqa: E731
+    hand = lambda t: path(t, (0, near), (5, near), (5.5, LIPS), (7, LIPS))  # noqa: E731
     video = Pictures(NOTHING)
-    staged(video=video).play(8, one(hand), nothing)
+    staged(video=video).play(5, one(hand), nothing)  # within one look: no longer than LONGEST
     assert len(video.shown["s1"]) > FRAMES and not [w for w in video.forgot[1:] if w == "s1"]
     stage = staged(video=(video := Pictures(NOTHING)))
-    stage.play(9.4, one(hand), nothing)
+    stage.play(6.2, one(hand), nothing)
     assert len(video.shown["s1"]) < FRAMES  # and what they show now is only of that
-    assert video.shown["s1"][0] > 7.4
+    assert video.shown["s1"][0] > 4.4
 
 
 # A closer look at the hand
@@ -524,11 +543,20 @@ class Closer:
     problem = None
 
     def __init__(self, there):
-        self.there, self.looks = there, []
+        self.there, self.looks, self.candidates = there, [], []
+        self.problem = None
 
-    def look(self, image, hand, scale):
-        self.looks.append(tuple(hand))
-        return self.there(hand)
+    def by_hand(self, image, hands, turn=0, known=()):
+        self.looks.append(tuple(hands[0].point))
+        return Look((0, 0, 100, 100), "hand", (hands[0].side,), found=self.there(hands[0].point))
+
+    def at(self, image, box, hands=(), known=()):
+        self.candidates.append(box)
+        return None
+
+    @staticmethod
+    def shows_more(shape, box):
+        return False
 
 
 def test_a_bottle_only_the_closer_look_finds():
@@ -672,7 +700,8 @@ def test_a_mug_raised_with_the_arm_out_of_view_is_told_better_with_the_pictures(
 
 
 class Taught:
-    """A classifier that says what `says(t)` does; it is asked every half second."""
+    """A layer that says what `says(t)` does of whatever the video model answered; it is asked
+    every half second."""
 
     background = frozenset({"none"})
 
@@ -696,7 +725,7 @@ def test_an_activity_taught_at_home():
     assert stage.kinds == ["custom"]
     note, done = stage.note("custom"), only(stage, "custom")
     assert note.category == done.category == "Watering plants"
-    assert (done.quality, done.source, done.item) == ("fair", "movement", None)
+    assert (done.quality, done.source, done.item) == ("fair", "video", None)
     assert done.since == pytest.approx(5, abs=0.6) and done.until == pytest.approx(9.5, abs=1.6)
     assert "of the last" in done.signs[0].text
 
@@ -726,6 +755,89 @@ def test_switching_a_taught_model_off_ends_what_it_told():
     stage.told.taught = None
     stage.play(1, one(lambda t: LAP), nothing)
     assert stage.told.doings(1) == [] and only(stage, "custom").until <= 6
+
+
+def test_what_was_taught_is_asked_what_the_video_model_answered():
+    asked = []
+
+    class Noting(Taught):
+        def predict(self, rows):
+            asked.append(rows[0])
+            return super().predict(rows)
+
+    stage = staged(NOTHING, video=Pictures(NOTHING, lambda who, t: np.full(600, t)))
+    stage.told.taught = Noting(lambda t: "Knitting", lambda: stage.now)
+    stage.play(8, one(lambda t: LAP), nothing)
+    times = np.array([row[0] for row in asked])
+    assert (times[0], np.ptp(asked[0])) == (pytest.approx(0.8, abs=0.1), 0)  # LEAST pictures in
+    assert np.diff(times).min() >= interactions.VOTE_EVERY - 1e-6 and np.diff(times).max() < 0.8
+
+
+def test_hands_at_rest_are_watched_for_as_long_as_something_taught_is_switched_on():
+    stage = learned(lambda t: "none").play(12, one(lambda t: LAP), nothing)
+    times, video = np.array(stage.told._video.shown["s1"]), stage.told._video
+    assert np.diff(times).max() == pytest.approx(EVERY, abs=0.1)
+    assert video.forgot == ["s1", "s1"]  # when it began, and one look later
+    stage.told.taught = None
+    shown = len(video.shown["s1"])
+    stage.play(6, one(lambda t: LAP), nothing)
+    assert "s1" not in video.shown or len(video.shown["s1"]) == shown  # as without one
+
+
+def test_a_look_at_somebody_lasts_only_as_long_as_the_looks_it_learned_from():
+    began = []
+
+    class Looking(Pictures):
+        def forget(self, who):
+            began.append(stage.now)
+            super().forget(who)
+
+        def answer(self, who):
+            answer = super().answer(who)
+            assert answer is None or answer.at - self.shown[who][0] <= LONGEST + LEAD * EVERY
+            return answer
+
+    stage = staged(NOTHING, video=Looking(NOTHING))
+    stage.told.taught = Taught(lambda t: "Knitting", lambda: stage.now)
+    stage.play(20, one(lambda t: LAP), nothing)
+    assert np.diff(began) == pytest.approx(LONGEST, abs=2 * EVERY) and len(began) == 4
+    # It begins with the pictures it had, and what it said goes on counting meanwhile: one
+    # activity all along, never over and begun again
+    assert [d.category for d in stage.told.doings(1)] == ["Knitting"]
+    assert stage.done("custom") == []
+
+
+def test_more_people_than_can_be_watched_take_turns_at_what_was_taught():
+    def three(t):
+        return [Person((200 + 280 * i, 200), track_id=i, segment=str(i)) for i in range(3)]
+
+    stage = learned(lambda t: "none")
+    watched = set()
+    for _ in range(12):
+        stage.play(1, three, nothing)
+        now = {b.segment_id for b in stage.told._bodies.values() if b.watched is not None}
+        assert len(now) == interactions.WATCHED
+        watched |= now
+    assert watched == {"0", "1", "2"}
+    [waiting] = [who for who, body in stage.told._bodies.items() if body.watched is None]
+    turn = "The video model isn't watching: it is somebody else's turn"
+    assert turn in stage.told.diagnosis(waiting)["missing"]
+
+
+def test_what_was_taught_is_not_told_with_the_video_model_switched_off():
+    stage = learned(lambda t: "Knitting").play(6, one(lambda t: LAP), nothing)
+    assert [d.category for d in stage.told.doings(1)] == ["Knitting"]
+    stage.told.paths = Paths(video=False)
+    stage.play(4, one(lambda t: LAP), nothing)
+    assert stage.told.doings(1) == [] and only(stage, "custom").until <= 6
+
+
+def test_what_one_taught_model_said_does_not_count_for_the_next():
+    stage = learned(lambda t: "Knitting").play(6, one(lambda t: LAP), nothing)
+    stage.told.taught = Taught(lambda t: "none", lambda: stage.now)
+    stage.play(3, one(lambda t: LAP), nothing)
+    assert stage.told.doings(1) == []
+    assert {name for _, name in stage.told._bodies[1].votes} == {"none"}
 
 
 # What is shown of it

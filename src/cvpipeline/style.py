@@ -8,6 +8,7 @@ name the person 73% of the time from a *different* action. The proportions used 
 
 from collections import Counter
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -204,7 +205,7 @@ def _train_activity(examples: list[Example], copies: list[Copy]) -> tuple[Classi
         return said not in (example.label, UNSURE)
 
     single = single_session_labels(styled)
-    results = cross_validate(styled, by_session=not single, caution=SPARSE)
+    results = cross_validate(styled, not single, partial(Classifier, caution=SPARSE))
     cutoff = choose_cutoff(results, is_alarm, MAX_MISTAKEN * len(styled))
     confusion = confusion_table(results, cutoff)
     warnings = []
